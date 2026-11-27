@@ -68,6 +68,8 @@
     <h2>2. Isi data</h2>
     <label for="nim">NIM</label>
     <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
+    <label for="sname">Nama lengkap</label>
+    <input id="sname" autocomplete="off" placeholder="contoh: Budi Santoso">
     <label for="seat">Nomor PC / kursi (lihat label di PC)</label>
     <input id="seat" autocomplete="off" placeholder="contoh: 07">
   </div>
@@ -146,7 +148,7 @@ const PALETTE = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5
 
 const $ = id => document.getElementById(id);
 const S = {
-  nim: '', seat: '', sid: uid(),
+  nim: '', name: '', seat: '', sid: uid(),
   formUrl: '', exam: '', open: null,
   stream: null, track: null, ic: null,
   started: false, finished: false, fsUnavailable: false,
@@ -161,7 +163,7 @@ function uid() {
 }
 
 /* ---------------- talking to the backend ---------------- */
-function base() { return { exam: S.exam, nim: S.nim, seat: S.seat, sid: S.sid }; }
+function base() { return { exam: S.exam, nim: S.nim, name: S.name, seat: S.seat, sid: S.sid }; }
 
 // Which Form, its title, and whether it's open — all come from the Sheet.
 function loadConfig() {
@@ -353,11 +355,12 @@ function updateOverlay() {
 
 /* ---------------- setup flow ---------------- */
 function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
+function validName(v) { return v.trim().length >= 2; }
 function showErr(msg) { $('err').textContent = msg; }
 function refreshSetup() {
   const ok = trackLive();
   $('shareOk').classList.toggle('hidden', !ok);
-  $('btnStart').disabled = !(ok && S.formUrl && validNim($('nim').value.trim()));
+  $('btnStart').disabled = !(ok && S.formUrl && validNim($('nim').value.trim()) && validName($('sname').value));
 }
 
 function formEmbedUrl() {
@@ -369,16 +372,17 @@ function formEmbedUrl() {
 async function startQuiz() {
   const nim = $('nim').value.trim();
   if (!validNim(nim)) { showErr('NIM belum benar.'); return; }
+  if (!validName($('sname').value)) { showErr('Nama belum diisi.'); return; }
   if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
-  S.nim = nim; S.seat = $('seat').value.trim().slice(0, 20);
-  try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, seat: S.seat })); } catch (e) {}
+  S.nim = nim; S.name = $('sname').value.trim().replace(/\s+/g, ' ').slice(0, 60); S.seat = $('seat').value.trim().slice(0, 20);
+  try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, name: S.name, seat: S.seat })); } catch (e) {}
 
   const fsOk = await goFullscreen();          // uses this click as the required user gesture
   if (!fsOk) S.fsUnavailable = true;
 
   $('setup').classList.add('hidden');
   $('quiz').classList.remove('hidden');
-  $('barId').textContent = 'NIM ' + S.nim + (S.seat ? '  ·  PC ' + S.seat : '');
+  $('barId').textContent = 'NIM ' + S.nim + '  ·  ' + S.name + (S.seat ? '  ·  PC ' + S.seat : '');
   $('frame').src = formEmbedUrl();
   S.started = true;
 
@@ -431,6 +435,7 @@ $('btnFinish').onclick = finish;
 $('ovFinish').onclick = finish;   // the overlay covers the top bar, so Selesai must be reachable from here too
 $('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
 $('nim').addEventListener('input', refreshSetup);
+$('sname').addEventListener('input', refreshSetup);
 document.addEventListener('visibilitychange', checkAway);
 document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
 window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
@@ -438,7 +443,7 @@ window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon
 // If the page was closed by accident mid-quiz, pre-fill so the student can restart with the mouse only.
 try {
   const saved = JSON.parse(localStorage.getItem('examMonitor') || 'null');
-  if (saved) { $('nim').value = saved.nim || ''; $('seat').value = saved.seat || ''; }
+  if (saved) { $('nim').value = saved.nim || ''; $('sname').value = saved.name || ''; $('seat').value = saved.seat || ''; }
 } catch (e) {}
 
 setInterval(paintBand, 1000); paintBand();
