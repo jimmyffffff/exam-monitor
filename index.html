@@ -72,12 +72,13 @@
     <input id="sname" autocomplete="off" placeholder="contoh: Budi Santoso">
     <label for="seat">Nomor PC / kursi (lihat label di PC)</label>
     <input id="seat" autocomplete="off" placeholder="contoh: 07">
+    <p id="dataHint" class="err">Isi NIM, nama lengkap, dan nomor PC dulu.</p>
   </div>
 
   <div class="step">
     <h2>3. Bagikan layar</h2>
     <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
-    <button id="btnShare" type="button">Bagikan layar</button>
+    <button id="btnShare" type="button" disabled>Bagikan layar</button>
     <span id="shareOk" class="ok hidden">✓ Layar dibagikan</span>
   </div>
 
@@ -356,11 +357,22 @@ function updateOverlay() {
 /* ---------------- setup flow ---------------- */
 function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
 function validName(v) { return v.trim().length >= 2; }
+function validSeat(v) { return v.trim().length >= 1; }
 function showErr(msg) { $('err').textContent = msg; }
+function dataProblem() {   // everything in step 2 must be filled in before sharing or starting
+  if (!validNim($('nim').value.trim())) return 'Isi NIM dengan benar (4–20 huruf/angka).';
+  if (!validName($('sname').value)) return 'Isi nama lengkap.';
+  if (!validSeat($('seat').value)) return 'Isi nomor PC / kursi.';
+  return '';
+}
 function refreshSetup() {
   const ok = trackLive();
+  const problem = dataProblem();
+  $('dataHint').textContent = problem;
+  $('dataHint').classList.toggle('hidden', !problem);
   $('shareOk').classList.toggle('hidden', !ok);
-  $('btnStart').disabled = !(ok && S.formUrl && validNim($('nim').value.trim()) && validName($('sname').value));
+  $('btnShare').disabled = !!problem || ok;          // once shared, no need to share again
+  $('btnStart').disabled = !(ok && S.formUrl && !problem);
 }
 
 function formEmbedUrl() {
@@ -372,7 +384,7 @@ function formEmbedUrl() {
 async function startQuiz() {
   const nim = $('nim').value.trim();
   if (!validNim(nim)) { showErr('NIM belum benar.'); return; }
-  if (!validName($('sname').value)) { showErr('Nama belum diisi.'); return; }
+  if (dataProblem()) { showErr(dataProblem()); return; }
   if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
   S.nim = nim; S.name = $('sname').value.trim().replace(/\s+/g, ' ').slice(0, 60); S.seat = $('seat').value.trim().slice(0, 20);
   try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, name: S.name, seat: S.seat })); } catch (e) {}
@@ -429,13 +441,14 @@ async function finish() {
 /* ---------------- wiring ---------------- */
 $('cfgRetry').onclick = loadConfig;
 $('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
-$('btnShare').onclick = async () => { await shareScreen(); refreshSetup(); };
+$('btnShare').onclick = async () => { if (dataProblem()) { refreshSetup(); return; } await shareScreen(); refreshSetup(); };
 $('btnStart').onclick = startQuiz;
 $('btnFinish').onclick = finish;
 $('ovFinish').onclick = finish;   // the overlay covers the top bar, so Selesai must be reachable from here too
 $('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
 $('nim').addEventListener('input', refreshSetup);
 $('sname').addEventListener('input', refreshSetup);
+$('seat').addEventListener('input', refreshSetup);
 document.addEventListener('visibilitychange', checkAway);
 document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
 window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
