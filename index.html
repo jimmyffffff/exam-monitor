@@ -1,505 +1,371 @@
 <!DOCTYPE html>
-<html lang="id">
+<html>
 <head>
+<base target="_blank">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kuis</title>
 <style>
-  :root { --bar: 36px; --line: 8px; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #1d1f23; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f2f3f5; color: #1d1f23; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+           padding: 10px 14px; background: #111; color: #fff; font-size: 14px; }
+  header .title { font-weight: 700; font-size: 16px; }
+  #band { display: inline-block; width: 70px; height: 18px; border-radius: 4px; vertical-align: middle; border: 1px solid #444; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-right: 4px; }
+  .p-dark { background: #dc2626; } .p-away { background: #d97706; } .p-none { background: #6b7280; }
+  .p-ok { background: #16a34a; } .p-done { background: #2563eb; }
+  header select, header label { font-size: 13px; color: #fff; }
+  header select { background: #2d2f33; border: 1px solid #555; border-radius: 6px; padding: 3px 6px; }
+  #updated { margin-left: auto; color: #aaa; font-size: 12px; }
+  #updated.stale { color: #ff8a8a; font-weight: 700; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; padding: 12px; }
+  .tile { border-radius: 10px; padding: 10px 12px; background: #fff; border-left: 8px solid #ccc; box-shadow: 0 1px 3px rgba(0,0,0,.08); font-size: 13px; }
+  .tile .nim { font-size: 18px; font-weight: 800; letter-spacing: .3px; }
+  .tile .seat { float: right; font-weight: 700; color: #555; }
+  .tile .name { color: #444; margin: 1px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .st { font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: .4px; }
+  .tile .meta { color: #555; margin-top: 4px; line-height: 1.4; }
+  .tile .warn { color: #b42318; font-weight: 600; }
+  .tile img { width: 100%; margin-top: 6px; border-radius: 4px; display: block; }
+  .tile a { color: #1f5fbf; text-decoration: none; }
+  .s-dark { background: #fee2e2; border-left-color: #dc2626; }
+  .s-away { background: #fef3c7; border-left-color: #d97706; }
+  .s-none { background: #eceef1; border-left-color: #9ca3af; color: #555; }
+  .s-ok   { border-left-color: #16a34a; }
+  .s-done { background: #e0ecff; border-left-color: #2563eb; }
+  #err { color: #ff8a8a; font-size: 12px; }
   .hidden { display: none !important; }
+  header button { font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px; border: 0; border-radius: 6px; cursor: pointer; }
+  #btnOpen { background: #16a34a; color: #fff; }
+  #btnClose { background: #dc2626; color: #fff; }
+  header button:disabled { opacity: .5; cursor: wait; }
+  header button.tool { background: #2d2f33; color: #fff; border: 1px solid #555; }
+  #notice { color: #9fe0a8; font-size: 13px; }
+  #notice a { color: #9fe0a8; font-weight: 700; }
+  .panel { margin: 12px; padding: 16px 18px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.1); max-width: 720px; }
+  .panel h3 { margin: 0 0 8px; font-size: 17px; }
+  .panel ol { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+  .panel input { width: 100%; padding: 10px 12px; font-size: 15px; border: 1px solid #cfd3da; border-radius: 8px; margin-bottom: 10px; }
+  .panel button { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 16px; border: 0; border-radius: 8px; cursor: pointer; background: #1f5fbf; color: #fff; }
+  .panel button.ghost { background: #e8ebf0; color: #1d1f23; }
+  .panel button:disabled { opacity: .5; cursor: wait; }
+  .panel pre { white-space: pre-wrap; font-family: inherit; font-size: 14px; margin: 12px 0 0; }
+  .panel pre.bad { color: #b42318; }
+  .tile { cursor: pointer; }
+  .tile:hover { outline: 2px solid #1f5fbf55; }
+  .tile .open { font-size: 12px; color: #1f5fbf; margin-top: 6px; }
 
-  /* ---------- setup + done cards ---------- */
-  .card { max-width: 580px; margin: 5vh auto; background: #fff; border-radius: 12px; padding: 26px 32px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  .sub { color: #5b6270; margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
-  .step { border-top: 1px solid #eceef1; padding: 14px 0; }
-  .step h2 { font-size: 15px; margin: 0 0 8px; }
-  .step p { margin: 0 0 10px; font-size: 14px; color: #3b404a; line-height: 1.45; }
-  label { display: block; font-size: 13px; color: #5b6270; margin: 8px 0 4px; }
-  input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #cfd3da; border-radius: 8px; }
-  button { font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 8px; border: 0; background: #1f5fbf; color: #fff; cursor: pointer; }
-  button:disabled { background: #aab3c2; cursor: not-allowed; }
-  button.secondary { background: #e8ebf0; color: #1d1f23; }
-  .ok { color: #1a7f37; font-weight: 600; font-size: 14px; margin-left: 10px; }
-  .err { color: #b42318; font-size: 14px; margin-top: 6px; min-height: 1em; }
-  .req { color: #b42318; font-weight: 700; }
-  .step .ferr { color: #b42318; font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
-  .step .ferr:empty { display: none; }
-  input.bad { border-color: #b42318; background: #fff6f5; box-shadow: inset 0 0 0 1px #b42318; }
-  button.locked { background: #aab3c2; }     /* looks unavailable but still clickable: a click shows what's missing */
-
-  /* ---------- quiz screen ---------- */
-  #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 14px;
-         padding: 0 12px; background: #111; color: #fff; font-size: 15px; z-index: 5; }
-  #bar .id { font-weight: 700; letter-spacing: .3px; }
-  #bar .muted { color: #9fd59f; font-size: 13px; }
-  #bar .muted.bad { color: #ff9b9b; }
-  #bar .spacer { flex: 1; }
-  #bar button { padding: 5px 14px; font-size: 13px; background: #2d2f33; }
-  /* the colour strip: same colour on every screen in the room, changes every minute */
-  #band { position: fixed; top: var(--bar); left: 0; right: 0; height: var(--line); z-index: 5; }
-  #frame { position: fixed; top: calc(var(--bar) + var(--line)); left: 0; right: 0; bottom: 0;
-           width: 100%; height: calc(100% - var(--bar) - var(--line)); border: 0; background: #fff; }
-
-  /* ---------- overlay (not fullscreen / not sharing) ---------- */
-  #overlay { position: fixed; inset: 0; background: rgba(150, 18, 18, .95); color: #fff; display: flex; flex-direction: column;
-             align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 24px; }
-  #overlay h2 { font-size: 30px; margin: 0 0 10px; }
-  #overlay p { font-size: 17px; margin: 0 0 22px; max-width: 640px; line-height: 1.45; }
-  #overlay button { font-size: 18px; padding: 14px 26px; background: #fff; color: #961212; font-weight: 700; }
-  #overlay button.ovLink { margin-top: 28px; font-size: 15px; font-weight: 400; padding: 8px 12px;
-                           background: transparent; color: #fff; text-decoration: underline; }
+  /* ---------- per-student gallery ---------- */
+  #gal { position: fixed; inset: 0; z-index: 20; background: rgba(15,17,20,.92); display: flex; flex-direction: column; }
+  #gal header { position: static; }
+  #galTitle { font-weight: 800; font-size: 17px; }
+  #galBody { flex: 1; overflow: auto; padding: 14px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; }
+  .ev { width: 100%; color: #ddd; font-size: 13px; padding: 2px 4px; }
+  .ev b { color: #fff; }
+  .ev.warn b { color: #fbbf24; }
+  .ev.bad b { color: #f87171; }
+  .ev.good b { color: #4ade80; }
+  .shot { width: 260px; background: #22252a; border-radius: 8px; overflow: hidden; border-top: 4px solid #6b7280; }
+  .shot.warn { border-top-color: #f59e0b; }
+  .shot.good { border-top-color: #22c55e; }
+  .shot img { width: 100%; display: block; min-height: 60px; background: #111; }
+  .shot .cap { color: #ddd; font-size: 12px; padding: 6px 8px; }
+  .shot a { color: #93c5fd; }
+  #galOnly { font-size: 13px; }
 </style>
 </head>
-<body>
+<body data-key="<?= key ?>">
+<header>
+  <span class="title" id="exam">Exam monitor</span>
+  <span id="formState" class="pill p-none">…</span>
+  <button id="btnOpen" class="hidden">▶ Open quiz</button>
+  <button id="btnClose" class="hidden">■ Close quiz</button>
+  <button id="btnNew" class="tool">＋ New exam</button>
+  <button id="btnReport" class="tool">Report</button>
+  <button id="btnSheet" class="tool">Sheet</button>
+  <span>Strip now: <span id="band"></span></span>
+  <span id="counts"></span>
+  <label>Sort
+    <select id="sort">
+      <option value="status">by status</option>
+      <option value="seat">by PC/seat</option>
+      <option value="nim">by NIM</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="chime"> sound on new red/yellow</label>
+  <label><input type="checkbox" id="thumbs" checked> thumbnails</label>
+  <span id="notice"></span>
+  <span id="err"></span>
+  <span id="updated"></span>
+</header>
 
-<!-- ================= SETUP SCREEN ================= -->
-<section id="setup" class="card">
-  <h1 id="examTitle">Kuis</h1>
-  <p class="err"><span id="cfgMsg"></span> <button id="cfgRetry" class="secondary hidden" type="button">Coba lagi</button></p>
-  <p id="closedNote" class="sub hidden"><b>Kuis belum dibuka.</b> Tetap selesaikan langkah 1–4; soal muncul otomatis saat dosen membukanya.</p>
-  <p class="sub">Selama kuis, halaman ini mencatat kapan kamu keluar dari kuis, dan mengambil tangkapan layar
-    (seluruh layar) secara berkala serta setiap kali kamu keluar. Dosen melihatnya secara langsung.</p>
-
-  <div class="step">
-    <h2>1. Masuk ke akun Google</h2>
-    <p>Masuk dengan akun Google yang dipakai untuk kuis (kalau sudah masuk, lewati). Setelah itu kembali ke tab ini.</p>
-    <button class="secondary" id="btnSignin" type="button">Buka halaman masuk Google</button>
-  </div>
-
-  <div class="step">
-    <h2>2. Isi data</h2>
-    <label for="nim">NIM <span class="req">*</span></label>
-    <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
-    <div class="ferr" id="nimErr"></div>
-    <label for="sname">Nama lengkap <span class="req">*</span></label>
-    <input id="sname" autocomplete="off" placeholder="contoh: Budi Santoso">
-    <div class="ferr" id="snameErr"></div>
-    <label for="seat">Nomor PC / kursi (lihat label di PC) <span class="req">*</span></label>
-    <input id="seat" autocomplete="off" placeholder="contoh: 07">
-    <div class="ferr" id="seatErr"></div>
-  </div>
-
-  <div class="step">
-    <h2>3. Bagikan layar</h2>
-    <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
-    <button id="btnShare" type="button" class="locked">Bagikan layar</button>
-    <span id="shareOk" class="ok hidden">✓ Layar dibagikan</span>
-  </div>
-
-  <div class="step">
-    <h2>4. Mulai kuis</h2>
-    <p>Kuis terbuka dalam layar penuh. Setelah itu, cabut keyboard sesuai arahan dosen.</p>
-    <button id="btnStart" type="button" class="locked">Mulai kuis</button>
-  </div>
-  <div id="err" class="err"></div>
+<section id="newPanel" class="panel hidden">
+  <h3>New exam</h3>
+  <ol>
+    <li>Open your quiz's Google Form for <b>editing</b>.</li>
+    <li>Copy the address bar — it looks like <code>docs.google.com/forms/d/1AbC…/edit</code>.</li>
+    <li>Paste it below and press <b>Start</b>.</li>
+  </ol>
+  <input id="newLink" placeholder="https://docs.google.com/forms/d/…/edit" autocomplete="off">
+  <button id="newGo">Start</button>
+  <button id="newCancel" class="ghost">Close</button>
+  <pre id="newMsg"></pre>
 </section>
 
-<!-- ================= QUIZ SCREEN ================= -->
-<section id="quiz" class="hidden">
-  <div id="bar">
-    <span class="id" id="barId"></span>
-    <span class="muted" id="barStatus">● dipantau</span>
-    <span class="spacer"></span>
-    <button id="btnFinish" type="button">Selesai</button>
-  </div>
-  <div id="band"></div>
-  <iframe id="frame" title="Kuis"></iframe>
-</section>
+<main id="grid"></main>
 
-<div id="overlay" class="hidden">
-  <h2 id="ovTitle"></h2>
-  <p id="ovText"></p>
-  <button id="ovBtn" type="button"></button>
-  <button id="ovFinish" type="button" class="ovLink">Sudah mengirim jawaban? Klik di sini untuk Selesai</button>
+<div id="gal" class="hidden">
+  <header>
+    <span id="galTitle"></span>
+    <label><input type="checkbox" id="galOnly"> screenshots only</label>
+    <button id="galFolder" class="tool">Open Drive folder</button>
+    <button id="galRefresh" class="tool">Refresh</button>
+    <span style="margin-left:auto"></span>
+    <button id="galClose" class="tool">✕ Close</button>
+  </header>
+  <div id="galBody"></div>
 </div>
 
-<!-- ================= DONE SCREEN ================= -->
-<section id="done" class="card hidden">
-  <h1>Selesai ✓</h1>
-  <p class="sub">Pemantauan sudah berhenti. Terima kasih.</p>
-  <p class="sub"><b>Penting:</b> keluar dari akun Google sebelum meninggalkan PC.</p>
-  <button id="btnSignout" type="button">Keluar dari akun Google</button>
-</section>
-
-<!-- hidden video element: fallback source for screenshots -->
-<video id="vid" muted playsinline style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
-
 <script>
-(() => {
-'use strict';
+const KEY = document.body.dataset.key;
+const ORDER = { dark: 0, away: 1, none: 2, ok: 3, done: 4 };
+const LABEL = { dark: 'No signal', away: 'Away', none: 'Not started', ok: 'OK', done: 'Finished' };
+let data = null, offset = 0, lastOk = 0, busy = false, prev = {}, audio = null;
 
-/* =====================================================================
-   CHANGE THESE  ▼▼▼
-   ===================================================================== */
-const CONFIG = {
-  // ▼ CHANGE (once, ever): your Apps Script web app URL (Deploy → Web app → the URL ending in /exec)
-  //   This is the ONLY line to edit. Which Form to show is set per quiz in the Sheet
-  //   (Exam monitor → Start new exam), so this page never needs re-uploading.
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbzLV45PZHZcdqDCaw9jCYolKLBfSJb-Nyyhdo3SWMLF2IBUm7FkdHYjqsxS6XsJBvyF/exec',
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function hms(t) { const d = new Date(t); return d.toTimeString().slice(0, 8); }
+function ago(t) { const s = Math.max(0, Math.round((Date.now() + offset - t) / 1000)); return s < 60 ? s + ' s ago' : Math.floor(s / 60) + ' min ago'; }
+function natural(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); }
 
-  // --- tuning (fine as is) ---
-  HEARTBEAT_SEC: 15,      // "I'm alive" ping. The dashboard turns red after 60 s of silence.
-  PERIODIC_SHOT_SEC: 60,  // a screenshot every N seconds even when everything is fine
-  AWAY_SHOT_SEC: 10,      // while the student is away from the quiz: one every N seconds
-  LEAVE_GRACE_MS: 1000,   // focus loss shorter than this is ignored (tab switches count instantly)
-  SHOT_WIDTH: 1280,       // screenshot width in pixels (smaller = less Drive space)
-  SHOT_QUALITY: 0.55,     // JPEG quality 0–1
-  BAND_SEC: 60,           // colour strip changes every N seconds. MUST match BAND_SEC in Code.gs
-};
-/* ===================================================================== */
-
-// Must match PALETTE in Code.gs, in the same order.
-const PALETTE = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#f5f5f5'];
-
-const $ = id => document.getElementById(id);
-const S = {
-  nim: '', name: '', seat: '', sid: uid(),
-  formUrl: '', exam: '', open: null,
-  stream: null, track: null, ic: null,
-  started: false, finished: false, fsUnavailable: false,
-  away: false, awaySince: 0, awayWhy: '', pendingAway: 0,
-  awayTotalMs: 0, leaves: 0, fsExits: 0, shareStops: 0,
-  offset: 0, lastOkAt: 0, lastShotAt: 0, shotBusy: false,
-  timers: [],
-};
-
-function uid() {
-  try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function poll() {
+  if (busy) return;
+  busy = true;
+  google.script.run
+    .withSuccessHandler(d => { busy = false; data = d; offset = d.t - Date.now(); lastOk = Date.now(); document.getElementById('err').textContent = ''; render(); })
+    .withFailureHandler(e => { busy = false; document.getElementById('err').textContent = 'update failed: ' + (e && e.message || e); })
+    .getState(KEY);
 }
 
-/* ---------------- talking to the backend ---------------- */
-function base() { return { exam: S.exam, nim: S.nim, name: S.name, seat: S.seat, sid: S.sid }; }
-
-// Which Form, its title, and whether it's open — all come from the Sheet.
-function loadConfig() {
-  $('cfgMsg').textContent = 'Memuat kuis…';
-  $('cfgRetry').classList.add('hidden');
-  return fetch(CONFIG.ENDPOINT + '?config=1')
-    .then(r => r.text())
-    .then(txt => {
-      let j;
-      try { j = JSON.parse(txt); }
-      catch (e) {   // got a page instead of data: old deployment, not public, or wrong ENDPOINT
-        throw new Error('Server pemantau tidak menjawab dengan benar (kode: ' +
-          (/Not found/i.test(txt) ? 'deployment lama — perlu New version' : 'ENDPOINT/akses salah') + ').');
-      }
-      if (!j.ok || !j.formUrl) throw new Error('Kuis belum disiapkan dosen. Tunggu, lalu klik "Coba lagi".');
-      S.formUrl = j.formUrl; S.exam = j.exam || 'Kuis';
-      if (typeof j.t === 'number') S.offset = j.t - Date.now();
-      $('examTitle').textContent = S.exam; document.title = S.exam;
-      setOpen(j.open);
-      $('cfgMsg').textContent = '';
-    })
-    .catch(err => {
-      $('cfgMsg').textContent = (err && err.message && !/fetch/i.test(err.message)) ? err.message
-        : 'Tidak bisa terhubung ke server pemantau (cek internet, atau ENDPOINT di halaman ini).';
-      $('cfgRetry').classList.remove('hidden');
-    })
-    .then(refreshSetup);
+function renderExam() {
+  document.getElementById('exam').textContent = data.hasExam ? data.exam : 'No exam set — press ＋ New exam';
+  const fs = document.getElementById('formState');
+  fs.textContent = !data.hasExam ? '—' : data.open ? 'OPEN — accepting answers' : 'CLOSED';
+  fs.className = 'pill ' + (!data.hasExam ? 'p-none' : data.open ? 'p-ok' : 'p-dark');
+  document.getElementById('btnOpen').classList.toggle('hidden', !data.hasExam || data.open);
+  document.getElementById('btnClose').classList.toggle('hidden', !data.hasExam || !data.open);
 }
 
-// Quiz opened/closed from the dashboard. When it opens, reload the embedded Form
-// (it was showing "not accepting responses"), so students don't have to do anything.
 function setOpen(open) {
-  if (typeof open !== 'boolean') return;
-  const was = S.open;
-  S.open = open;
-  $('closedNote').classList.toggle('hidden', open);
-  if (was === false && open && S.started && !S.finished) $('frame').src = formEmbedUrl();
+  if (!open && !confirm('Close the quiz? Students can no longer submit.')) return;
+  const b1 = document.getElementById('btnOpen'), b2 = document.getElementById('btnClose');
+  b1.disabled = b2.disabled = true;
+  google.script.run
+    .withSuccessHandler(v => { b1.disabled = b2.disabled = false; if (data) { data.open = v; renderExam(); } })
+    .withFailureHandler(e => { b1.disabled = b2.disabled = false; alert('Could not change the Form: ' + (e && e.message || e)); })
+    .setAccepting(KEY, open);
 }
 
-function post(obj) {
-  // Plain text body → no CORS preflight, which Apps Script can't answer.
-  const body = JSON.stringify(Object.assign(base(), obj));
-  return fetch(CONFIG.ENDPOINT, { method: 'POST', body })
-    .then(r => r.json())
-    .then(j => {
-      if (j && typeof j.t === 'number') { S.offset = j.t - Date.now(); S.lastOkAt = Date.now(); }
-      if (j) setOpen(j.open);
-      return j;
-    })
-    .catch(() => null);
-}
-function beacon(obj) {   // fire-and-forget, survives the tab closing
-  try { navigator.sendBeacon(CONFIG.ENDPOINT, new Blob([JSON.stringify(Object.assign(base(), obj))], { type: 'text/plain' })); } catch (e) {}
-}
-function event(type, detail) { return post({ kind: 'event', type, detail: detail || '' }); }
+function render() {
+  if (!data) return;
+  renderExam();
+  const list = data.students.slice();
+  const mode = document.getElementById('sort').value;
+  list.sort((a, b) =>
+    mode === 'nim' ? natural(a.nim, b.nim) :
+    mode === 'seat' ? (natural(a.seat || 'zzz', b.seat || 'zzz') || natural(a.nim, b.nim)) :
+    (ORDER[a.status] - ORDER[b.status]) || natural(a.seat || a.nim, b.seat || b.nim));
 
-function trackLive() { return !!(S.track && S.track.readyState === 'live'); }
-function isFs() { return !!document.fullscreenElement; }
-function awayNowMs() { return S.away ? Date.now() - S.awaySince : 0; }
-
-function snapshot() {
-  return {
-    visible: document.visibilityState === 'visible', focused: document.hasFocus(),
-    fs: isFs(), fsUnavailable: S.fsUnavailable, sharing: trackLive(),
-    away: S.away, awayNowMs: awayNowMs(), awayTotalMs: S.awayTotalMs + awayNowMs(),
-    leaves: S.leaves, fsExits: S.fsExits, shareStops: S.shareStops, finished: S.finished,
-  };
-}
-function heartbeat() { return post({ kind: 'hb', st: snapshot() }); }
-
-/* ---------------- screen sharing + screenshots ---------------- */
-async function shareScreen() {
-  showErr('');
-  try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'monitor', frameRate: 5 },
-      audio: false,
-      selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include',
-    });
-    const track = stream.getVideoTracks()[0];
-    const surface = track.getSettings().displaySurface;
-    if (surface && surface !== 'monitor') {
-      track.stop();
-      showErr('Yang dibagikan harus "Seluruh layar" (Entire screen), bukan satu tab/jendela. Coba lagi.');
-      return false;
-    }
-    S.stream = stream; S.track = track;
-    S.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null;
-    const v = $('vid'); v.srcObject = stream; v.play().catch(() => {});
-    track.addEventListener('ended', onShareEnded);
-    return true;
-  } catch (e) {
-    showErr('Berbagi layar dibatalkan atau diblokir. Klik "Bagikan layar" lagi.');
-    return false;
-  }
-}
-
-function onShareEnded() {
-  if (!S.started || S.finished) { refreshSetup(); return; }
-  S.shareStops++;
-  event('share_stopped');
-  heartbeat();
-  updateOverlay();
-}
-
-async function grabJpegBase64() {
-  if (!trackLive()) return null;
-  let bmp = null;
-  if (S.ic) { try { bmp = await S.ic.grabFrame(); } catch (e) { bmp = null; } }
-  const v = $('vid');
-  const src = bmp || v;
-  const sw = bmp ? bmp.width : v.videoWidth, sh = bmp ? bmp.height : v.videoHeight;
-  if (!sw || !sh) return null;
-  const w = Math.min(CONFIG.SHOT_WIDTH, sw), h = Math.round(sh * w / sw);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(src, 0, 0, w, h);
-  if (bmp && bmp.close) bmp.close();
-  return c.toDataURL('image/jpeg', CONFIG.SHOT_QUALITY).split(',')[1];
-}
-
-async function shot(reason) {
-  if (S.shotBusy || !trackLive()) return;           // never pile uploads up
-  if (Date.now() - S.lastShotAt < 1500) return;
-  S.shotBusy = true; S.lastShotAt = Date.now();
-  try {
-    const img = await grabJpegBase64();
-    if (img) await post({ kind: 'shot', reason, img });
-  } finally { S.shotBusy = false; }
-}
-
-/* ---------------- leaving / returning ---------------- */
-function checkAway() {
-  if (!S.started || S.finished) return;
-  const hidden = document.visibilityState !== 'visible';
-  const awayNow = hidden || !document.hasFocus();
-  const now = Date.now();
-  if (awayNow) {
-    if (S.away) return;
-    if (!S.pendingAway) S.pendingAway = now;
-    if (hidden || now - S.pendingAway >= CONFIG.LEAVE_GRACE_MS) {
-      S.away = true; S.awaySince = S.pendingAway; S.pendingAway = 0; S.leaves++;
-      S.awayWhy = hidden ? 'tab-or-minimised' : 'other-window-or-app';
-      event('leave', S.awayWhy);
-      heartbeat();
-      shot('leave');
-      setTimeout(() => { if (S.away) { S.lastShotAt = 0; shot('leave+2s'); } }, 2000);
-    }
-  } else {
-    S.pendingAway = 0;
-    if (!S.away) return;
-    const dur = now - S.awaySince;
-    S.away = false; S.awayTotalMs += dur;
-    event('return', String(Math.round(dur / 1000)));
-    heartbeat();
-    S.lastShotAt = 0; shot('return');
-  }
-}
-
-/* ---------------- fullscreen ---------------- */
-async function goFullscreen() {
-  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); return true; }
-  catch (e) { return false; }
-}
-document.addEventListener('fullscreenchange', () => {
-  if (!S.started || S.finished) return;
-  if (!isFs()) { S.fsExits++; event('fullscreen_exit'); heartbeat(); S.lastShotAt = 0; shot('fullscreen_exit'); }
-  updateOverlay();
-});
-
-function updateOverlay() {
-  const ov = $('overlay');
-  if (!S.started || S.finished) { ov.classList.add('hidden'); return; }
-  if (!trackLive()) {
-    $('ovTitle').textContent = 'Berbagi layar berhenti';
-    $('ovText').textContent = 'Ini sudah tercatat. Klik tombol di bawah, pilih "Seluruh layar", lalu Bagikan untuk melanjutkan kuis.';
-    $('ovBtn').textContent = 'Bagikan layar lagi';
-    $('ovBtn').onclick = async () => { if (await shareScreen()) { event('share_restored'); heartbeat(); updateOverlay(); } };
-    ov.classList.remove('hidden');
-  } else if (!isFs() && !S.fsUnavailable) {
-    $('ovTitle').textContent = 'Kembali ke kuis';
-    $('ovText').textContent = 'Kamu keluar dari layar penuh. Ini sudah tercatat. Klik tombol di bawah untuk melanjutkan.';
-    $('ovBtn').textContent = 'Kembali ke layar penuh';
-    $('ovBtn').onclick = async () => { if (!(await goFullscreen())) { S.fsUnavailable = true; event('fullscreen_unavailable'); } updateOverlay(); };
-    ov.classList.remove('hidden');
-  } else {
-    ov.classList.add('hidden');
-  }
-}
-
-/* ---------------- setup flow ---------------- */
-function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
-function validName(v) { return v.trim().length >= 2; }
-function validSeat(v) { return v.trim().length >= 1; }
-function showErr(msg) { $('err').textContent = msg; }
-// Required fields: NIM, name, PC number. Errors show under a field once it has been visited,
-// or all at once when the student clicks a locked button.
-const FIELDS = [
-  ['nim',   v => !v.trim() ? 'NIM wajib diisi.' : validNim(v.trim()) ? '' : 'NIM hanya huruf/angka, 4–20 karakter.'],
-  ['sname', v => validName(v) ? '' : 'Nama lengkap wajib diisi.'],
-  ['seat',  v => validSeat(v) ? '' : 'Nomor PC / kursi wajib diisi.'],
-];
-const touched = {};
-function showFieldErrors(all) {         // returns the id of the first field with a problem, or ''
-  let first = '';
-  FIELDS.forEach(([id, check]) => {
-    const msg = check($(id).value);
-    if (all && msg) touched[id] = true;
-    const show = !!msg && !!touched[id];
-    $(id + 'Err').textContent = show ? msg : '';
-    $(id).classList.toggle('bad', show);
-    const star = document.querySelector('label[for="' + id + '"] .req');   // * disappears once the field is OK
-    if (star) star.classList.toggle('hidden', !msg);
-    if (msg && !first) first = id;
+  const counts = { dark: 0, away: 0, none: 0, ok: 0, done: 0 };
+  let newAlarm = false;
+  list.forEach(s => {
+    counts[s.status]++;
+    if ((s.status === 'dark' || s.status === 'away') && prev[s.nim] && prev[s.nim] !== s.status) newAlarm = true;
+    if ((s.status === 'dark' || s.status === 'away') && prev[s.nim] === undefined && Object.keys(prev).length) newAlarm = true;
+    prev[s.nim] = s.status;
   });
-  return first;
-}
-function dataProblem() { return FIELDS.some(([id, check]) => !!check($(id).value)); }
+  document.getElementById('counts').innerHTML = ['dark', 'away', 'none', 'ok', 'done']
+    .map(k => '<span class="pill p-' + k + '">' + LABEL[k] + ' ' + counts[k] + '</span>').join('');
+  if (newAlarm && document.getElementById('chime').checked) beep();
 
-function refreshSetup() {
-  const shared = trackLive();
-  const problem = dataProblem();
-  showFieldErrors(false);
-  if (!problem && $('err').textContent === 'Lengkapi data di langkah 2 dulu.') showErr('');
-  $('shareOk').classList.toggle('hidden', !shared);
-  $('btnShare').disabled = shared;                                   // already shared: nothing to do
-  $('btnShare').classList.toggle('locked', problem && !shared);
-  $('btnStart').classList.toggle('locked', !(shared && S.formUrl && !problem));
-}
-
-/** A click on a locked button: show every missing field and jump to the first one. */
-function blockIfIncomplete() {
-  const first = showFieldErrors(true);
-  if (!first) return false;
-  showErr('Lengkapi data di langkah 2 dulu.');
-  $(first).focus();
-  return true;
-}
-
-function formEmbedUrl() {
-  const u = new URL(S.formUrl);
-  u.searchParams.set('embedded', 'true');
-  return u.toString();
-}
-
-async function startQuiz() {
-  const nim = $('nim').value.trim();
-  if (blockIfIncomplete()) return;
-  if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
-  if (!S.formUrl) { showErr('Kuis belum dimuat — klik "Coba lagi" di atas.'); return; }
-  showErr('');
-  S.nim = nim; S.name = $('sname').value.trim().replace(/\s+/g, ' ').slice(0, 60); S.seat = $('seat').value.trim().slice(0, 20);
-  try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, name: S.name, seat: S.seat })); } catch (e) {}
-
-  const fsOk = await goFullscreen();          // uses this click as the required user gesture
-  if (!fsOk) S.fsUnavailable = true;
-
-  $('setup').classList.add('hidden');
-  $('quiz').classList.remove('hidden');
-  $('barId').textContent = 'NIM ' + S.nim + '  ·  ' + S.name + (S.seat ? '  ·  PC ' + S.seat : '');
-  $('frame').src = formEmbedUrl();
-  S.started = true;
-
-  event('start', 'screen ' + screen.width + 'x' + screen.height + (fsOk ? '' : ' | fullscreen unavailable'));
-  heartbeat();
-  S.lastShotAt = 0; setTimeout(() => shot('start'), 1500);
-
-  S.timers.push(setInterval(checkAway, 500));
-  S.timers.push(setInterval(heartbeat, CONFIG.HEARTBEAT_SEC * 1000));
-  S.timers.push(setInterval(tick, 1000));
-}
-
-function tick() {
-  if (!S.started || S.finished) return;
-  const now = Date.now();
-  if (S.away) { if (now - S.lastShotAt >= CONFIG.AWAY_SHOT_SEC * 1000) shot('away'); }
-  else if (now - S.lastShotAt >= CONFIG.PERIODIC_SHOT_SEC * 1000) shot('periodic');
-  const connected = now - S.lastOkAt < (CONFIG.HEARTBEAT_SEC * 2 + 10) * 1000;
-  $('barStatus').textContent = !connected ? '● koneksi ke pemantau terputus'
-    : S.open === false ? '● dipantau — menunggu kuis dibuka dosen' : '● dipantau';
-  $('barStatus').classList.toggle('bad', !connected);
+  const showThumbs = document.getElementById('thumbs').checked;
+  document.getElementById('grid').innerHTML = list.map(s => {
+    let status = LABEL[s.status];
+    if (s.status === 'away') status += ' — ' + esc(s.reason) + ' · ' + s.awayNowSec + ' s';
+    else if (s.status === 'dark' || (s.reason && s.status !== 'none' && s.status !== 'done' && s.status !== 'ok')) status += ' — ' + esc(s.reason);
+    const bits = [];
+    if (s.leaves) bits.push('left ' + s.leaves + '× · away ' + s.awayTotalSec + ' s total');
+    if (s.fsExits) bits.push('fullscreen exits ' + s.fsExits);
+    const warn = [];
+    if (s.restarts) warn.push('restarted ' + s.restarts + '×');
+    if (s.shareStops) warn.push('share stopped ' + s.shareStops + '×');
+    if (!s.inRoster && data.hasRoster) warn.push('not in roster');
+    const ev = s.lastEvent ? esc(s.lastEvent.type) + (s.lastEvent.detail ? ' (' + esc(s.lastEvent.detail) + ')' : '') + ' · ' + hms(s.lastEvent.at) : '';
+    let shot = '';
+    if (s.shot) {
+      const link = 'https://drive.google.com/file/d/' + encodeURIComponent(s.shot.id) + '/view';
+      shot = '<div class="meta">📷 <a href="' + link + '">' + esc(s.shot.reason) + ' · ' + hms(s.shot.at) + '</a></div>' +
+        (showThumbs ? '<a href="' + link + '"><img loading="lazy" alt="" src="https://drive.google.com/thumbnail?sz=w400&id=' +
+          encodeURIComponent(s.shot.id) + '" onerror="this.remove()"></a>' : '');
+    }
+    return '<div class="tile s-' + s.status + '" data-nim="' + esc(s.nim) + '">' +
+      (s.seat ? '<span class="seat">PC ' + esc(s.seat) + '</span>' : '') +
+      '<div class="nim">' + esc(s.nim) + '</div>' +
+      '<div class="name">' + (esc(s.name) || '&nbsp;') + '</div>' +
+      '<div class="st">' + status + '</div>' +
+      (bits.length ? '<div class="meta">' + bits.join('<br>') + '</div>' : '') +
+      (warn.length ? '<div class="meta warn">' + warn.join(' · ') + '</div>' : '') +
+      (ev ? '<div class="meta">last: ' + ev + '</div>' : '') +
+      shot + (s.status !== 'none' ? '<div class="open">🖼 click for all screenshots &amp; events</div>' : '') + '</div>';
+  }).join('') || '<p style="padding:12px">No students yet. Fill the Roster tab, or wait for the first student to start.</p>';
 }
 
 function paintBand() {
-  const slot = Math.floor((Date.now() + S.offset) / (CONFIG.BAND_SEC * 1000));
-  $('band').style.background = PALETTE[slot % PALETTE.length];
+  if (data) {
+    const slot = Math.floor((Date.now() + offset) / (data.bandSec * 1000));
+    document.getElementById('band').style.background = data.palette[slot % data.palette.length];
+  }
+  const u = document.getElementById('updated');
+  if (lastOk) {
+    const s = Math.round((Date.now() - lastOk) / 1000);
+    u.textContent = 'updated ' + s + ' s ago';
+    u.classList.toggle('stale', s > 15);
+  }
 }
 
-async function finish() {
-  if (!confirm('Sudah klik "Kirim" (Submit) di formulir?\n\nKlik OK untuk mengakhiri pemantauan.')) return;
-  S.finished = true;
-  S.timers.forEach(clearInterval);
-  await event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
-  await heartbeat();
-  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
-  if (isFs()) { try { await document.exitFullscreen(); } catch (e) {} }
-  try { localStorage.removeItem('examMonitor'); } catch (e) {}
-  $('overlay').classList.add('hidden');
-  $('quiz').classList.add('hidden');
-  $('frame').src = 'about:blank';
-  $('done').classList.remove('hidden');
+function beep() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + 0.18);
+  } catch (e) {}
 }
 
-/* ---------------- wiring ---------------- */
-$('cfgRetry').onclick = loadConfig;
-$('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
-$('btnShare').onclick = async () => { if (blockIfIncomplete()) return; showErr(''); await shareScreen(); refreshSetup(); };
-$('btnStart').onclick = startQuiz;
-$('btnFinish').onclick = finish;
-$('ovFinish').onclick = finish;   // the overlay covers the top bar, so Selesai must be reachable from here too
-$('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
-FIELDS.forEach(([id]) => {
-  $(id).addEventListener('input', refreshSetup);
-  $(id).addEventListener('blur', () => { touched[id] = true; refreshSetup(); });   // error appears after leaving the field
-});
-document.addEventListener('visibilitychange', checkAway);
-document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
-window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
+/* ---------- New exam / Report / Sheet ---------- */
+const $ = id => document.getElementById(id);
 
-// If the page was closed by accident mid-quiz, pre-fill so the student can restart with the mouse only.
-try {
-  const saved = JSON.parse(localStorage.getItem('examMonitor') || 'null');
-  if (saved) { $('nim').value = saved.nim || ''; $('sname').value = saved.name || ''; $('seat').value = saved.seat || ''; }
-} catch (e) {}
+function notice(html) { $('notice').innerHTML = html; }
 
-setInterval(paintBand, 1000); paintBand();
-refreshSetup();
-loadConfig();
-})();
+// Open a tab right away (so the browser doesn't block it), then point it at the URL once we have it.
+function openWhenReady(fnName, label) {
+  const w = window.open('', '_blank');
+  notice(label + '…');
+  google.script.run
+    .withSuccessHandler(url => {
+      if (w) w.location = url;
+      notice('<a href="' + esc(url) + '">' + label + ' ready — open</a>');
+    })
+    .withFailureHandler(e => { if (w) w.close(); notice(''); alert(label + ' failed: ' + (e && e.message || e)); })
+    [fnName](KEY);
+}
+
+$('btnNew').onclick = () => {
+  $('newPanel').classList.toggle('hidden');
+  $('newMsg').textContent = ''; $('newMsg').className = '';
+  $('newLink').focus();
+};
+$('newCancel').onclick = () => $('newPanel').classList.add('hidden');
+$('newGo').onclick = () => {
+  const link = $('newLink').value.trim();
+  if (!link) { $('newLink').focus(); return; }
+  if (data && data.hasExam && !confirm('This ends "' + data.exam + '".\n\nIts report and log are saved as tabs in the Sheet, and the live view is cleared. Continue?')) return;
+  $('newGo').disabled = true;
+  $('newMsg').className = ''; $('newMsg').textContent = 'Setting up… (a few seconds)';
+  google.script.run
+    .withSuccessHandler(raw => {
+      const r = typeof raw === 'string' ? JSON.parse(raw) : (raw || { ok: false, message: 'Empty answer from the server — press Start again.' });
+      $('newGo').disabled = false;
+      $('newMsg').className = r.ok ? '' : 'bad';
+      $('newMsg').textContent = r.message;
+      if (r.ok) { $('newLink').value = ''; prev = {}; poll(); }
+    })
+    .withFailureHandler(e => {
+      $('newGo').disabled = false;
+      $('newMsg').className = 'bad';
+      $('newMsg').textContent = 'Failed: ' + (e && e.message || e) +
+        '\n\nIf this mentions permission/authorisation: open the Sheet → Exam monitor → 1. Setup, and allow access.';
+    })
+    .startNewExamFromDashboard(KEY, link);
+};
+$('btnReport').onclick = () => openWhenReady('buildReportFromDashboard', 'Report');
+$('btnSheet').onclick = () => openWhenReady('sheetUrlForDashboard', 'Sheet');
+
+/* ---------- per-student gallery ---------- */
+const EV = {   // how each logged event reads in the timeline
+  start: ['Started', 'good'], 'return': ['Came back', 'good'], finish: ['Finished (Selesai)', 'good'],
+  leave: ['Left the quiz', 'warn'], fullscreen_exit: ['Left full screen', 'warn'],
+  share_stopped: ['Stopped screen sharing', 'bad'], share_restored: ['Shared screen again', 'good'],
+  closed: ['Closed the page', 'bad'], gap: ['No signal', 'bad'], fullscreen_unavailable: ['Full screen unavailable', 'warn'],
+  help_opened: ['Opened "Soal tidak muncul?"', 'warn'], form_reloaded: ['Reloaded the quiz', ''],
+};
+const WHY = { 'tab-or-minimised': 'other tab / minimised', 'other-window-or-app': 'other window / app' };
+let galNim = null, galData = null;
+
+function openGallery(nim) {
+  galNim = nim;
+  $('gal').classList.remove('hidden');
+  $('galTitle').textContent = nim + ' — loading…';
+  $('galBody').innerHTML = '';
+  loadGallery();
+}
+let galTimer = null;
+function loadGallery() {
+  const asked = galNim;
+  clearTimeout(galTimer);
+  galTimer = setTimeout(() => {
+    if (galNim === asked && !galData) $('galTitle').textContent = asked + ' — no answer from the server yet. Press Refresh.';
+  }, 25000);
+  galData = null;
+  google.script.run
+    .withSuccessHandler(raw => {
+      clearTimeout(galTimer);
+      let d = null;
+      try { d = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) {}
+      if (galNim !== asked) return;
+      if (!d) { $('galTitle').textContent = asked + ' — empty answer from the server. Press Refresh.'; return; }
+      galData = d; renderGallery();
+    })
+    .withFailureHandler(e => { clearTimeout(galTimer); $('galTitle').textContent = asked + ' — failed: ' + (e && e.message || e); })
+    .getTimeline(KEY, asked);
+}
+function renderGallery() {
+  const d = galData, only = $('galOnly').checked;
+  const nShots = d.items.filter(x => x.fileId).length;
+  $('galTitle').textContent = d.nim + (d.name ? ' — ' + d.name : '') + '  ·  ' + nShots + ' screenshot' + (nShots === 1 ? '' : 's');
+  $('galBody').innerHTML = d.items.map(x => {
+    if (x.fileId) {
+      const link = 'https://drive.google.com/file/d/' + encodeURIComponent(x.fileId) + '/view';
+      const kind = /leave|away|fullscreen/.test(x.detail) ? 'warn' : /start|return/.test(x.detail) ? 'good' : '';
+      return '<div class="shot ' + kind + '"><a href="' + link + '"><img loading="lazy" alt="(open)" src="https://drive.google.com/thumbnail?sz=w600&id=' +
+        encodeURIComponent(x.fileId) + '"></a><div class="cap">' + hms(x.t) + ' · ' + esc(x.detail) +
+        ' · <a href="' + link + '">open</a></div></div>';
+    }
+    if (only || x.type === 'screenshot') return '';
+    const e = EV[x.type] || [x.type, ''];
+    let det = x.detail;
+    if (x.type === 'leave') det = WHY[det] || det;
+    if (x.type === 'return' && /^\d+$/.test(det)) det = 'after ' + det + ' s';
+    return '<div class="ev ' + e[1] + '">' + hms(x.t) + ' — <b>' + esc(e[0]) + '</b>' + (det ? ' · ' + esc(det) : '') + '</div>';
+  }).join('') || '<div class="ev">Nothing logged for this student in the current quiz yet.</div>';
+}
+$('grid').onclick = e => {
+  if (e.target.closest('a')) return;            // thumbnail / photo links keep working as before
+  const t = e.target.closest('.tile');
+  if (t && t.dataset.nim) openGallery(t.dataset.nim);
+};
+$('galClose').onclick = () => { $('gal').classList.add('hidden'); galNim = null; };
+$('galRefresh').onclick = loadGallery;
+$('galOnly').onchange = () => galData && renderGallery();
+$('galFolder').onclick = () => { if (galData && galData.folderUrl) window.open(galData.folderUrl, '_blank'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && galNim) $('galClose').onclick(); });
+
+document.getElementById('btnOpen').onclick = () => setOpen(true);
+document.getElementById('btnClose').onclick = () => setOpen(false);
+document.getElementById('sort').onchange = render;
+document.getElementById('thumbs').onchange = render;
+document.getElementById('chime').onchange = e => { if (e.target.checked) beep(); };  // also unlocks audio
+setInterval(poll, 3000); poll();
+setInterval(paintBand, 1000);
 </script>
 </body>
 </html>
