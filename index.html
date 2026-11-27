@@ -44,6 +44,8 @@
   #overlay h2 { font-size: 30px; margin: 0 0 10px; }
   #overlay p { font-size: 17px; margin: 0 0 22px; max-width: 640px; line-height: 1.45; }
   #overlay button { font-size: 18px; padding: 14px 26px; background: #fff; color: #961212; font-weight: 700; }
+  #overlay button.ovLink { margin-top: 28px; font-size: 15px; font-weight: 400; padding: 8px 12px;
+                           background: transparent; color: #fff; text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -101,6 +103,7 @@
   <h2 id="ovTitle"></h2>
   <p id="ovText"></p>
   <button id="ovBtn" type="button"></button>
+  <button id="ovFinish" type="button" class="ovLink">Sudah mengirim jawaban? Klik di sini untuk Selesai</button>
 </div>
 
 <!-- ================= DONE SCREEN ================= -->
@@ -165,17 +168,24 @@ function loadConfig() {
   $('cfgMsg').textContent = 'Memuat kuis…';
   $('cfgRetry').classList.add('hidden');
   return fetch(CONFIG.ENDPOINT + '?config=1')
-    .then(r => r.json())
-    .then(j => {
-      if (!j || !j.ok || !j.formUrl) throw new Error('no exam');
+    .then(r => r.text())
+    .then(txt => {
+      let j;
+      try { j = JSON.parse(txt); }
+      catch (e) {   // got a page instead of data: old deployment, not public, or wrong ENDPOINT
+        throw new Error('Server pemantau tidak menjawab dengan benar (kode: ' +
+          (/Not found/i.test(txt) ? 'deployment lama — perlu New version' : 'ENDPOINT/akses salah') + ').');
+      }
+      if (!j.ok || !j.formUrl) throw new Error('Kuis belum disiapkan dosen. Tunggu, lalu klik "Coba lagi".');
       S.formUrl = j.formUrl; S.exam = j.exam || 'Kuis';
       if (typeof j.t === 'number') S.offset = j.t - Date.now();
       $('examTitle').textContent = S.exam; document.title = S.exam;
       setOpen(j.open);
       $('cfgMsg').textContent = '';
     })
-    .catch(() => {
-      $('cfgMsg').textContent = 'Kuis belum bisa dimuat (belum disiapkan dosen, atau koneksi bermasalah).';
+    .catch(err => {
+      $('cfgMsg').textContent = (err && err.message && !/fetch/i.test(err.message)) ? err.message
+        : 'Tidak bisa terhubung ke server pemantau (cek internet, atau ENDPOINT di halaman ini).';
       $('cfgRetry').classList.remove('hidden');
     })
     .then(refreshSetup);
@@ -418,6 +428,7 @@ $('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_bla
 $('btnShare').onclick = async () => { await shareScreen(); refreshSetup(); };
 $('btnStart').onclick = startQuiz;
 $('btnFinish').onclick = finish;
+$('ovFinish').onclick = finish;   // the overlay covers the top bar, so Selesai must be reachable from here too
 $('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
 $('nim').addEventListener('input', refreshSetup);
 document.addEventListener('visibilitychange', checkAway);
