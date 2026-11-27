@@ -24,6 +24,11 @@
   button.secondary { background: #e8ebf0; color: #1d1f23; }
   .ok { color: #1a7f37; font-weight: 600; font-size: 14px; margin-left: 10px; }
   .err { color: #b42318; font-size: 14px; margin-top: 6px; min-height: 1em; }
+  .req { color: #b42318; font-weight: 700; }
+  .step .ferr { color: #b42318; font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
+  .step .ferr:empty { display: none; }
+  input.bad { border-color: #b42318; background: #fff6f5; box-shadow: inset 0 0 0 1px #b42318; }
+  button.locked { background: #aab3c2; }     /* looks unavailable but still clickable: a click shows what's missing */
 
   /* ---------- quiz screen ---------- */
   #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 14px;
@@ -66,26 +71,28 @@
 
   <div class="step">
     <h2>2. Isi data</h2>
-    <label for="nim">NIM</label>
+    <label for="nim">NIM <span class="req">*</span></label>
     <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
-    <label for="sname">Nama lengkap</label>
+    <div class="ferr" id="nimErr"></div>
+    <label for="sname">Nama lengkap <span class="req">*</span></label>
     <input id="sname" autocomplete="off" placeholder="contoh: Budi Santoso">
-    <label for="seat">Nomor PC / kursi (lihat label di PC)</label>
+    <div class="ferr" id="snameErr"></div>
+    <label for="seat">Nomor PC / kursi (lihat label di PC) <span class="req">*</span></label>
     <input id="seat" autocomplete="off" placeholder="contoh: 07">
-    <p id="dataHint" class="err">Isi NIM, nama lengkap, dan nomor PC dulu.</p>
+    <div class="ferr" id="seatErr"></div>
   </div>
 
   <div class="step">
     <h2>3. Bagikan layar</h2>
     <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
-    <button id="btnShare" type="button" disabled>Bagikan layar</button>
+    <button id="btnShare" type="button" class="locked">Bagikan layar</button>
     <span id="shareOk" class="ok hidden">✓ Layar dibagikan</span>
   </div>
 
   <div class="step">
     <h2>4. Mulai kuis</h2>
     <p>Kuis terbuka dalam layar penuh. Setelah itu, cabut keyboard sesuai arahan dosen.</p>
-    <button id="btnStart" type="button" disabled>Mulai kuis</button>
+    <button id="btnStart" type="button" class="locked">Mulai kuis</button>
   </div>
   <div id="err" class="err"></div>
 </section>
@@ -359,20 +366,48 @@ function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
 function validName(v) { return v.trim().length >= 2; }
 function validSeat(v) { return v.trim().length >= 1; }
 function showErr(msg) { $('err').textContent = msg; }
-function dataProblem() {   // everything in step 2 must be filled in before sharing or starting
-  if (!validNim($('nim').value.trim())) return 'Isi NIM dengan benar (4–20 huruf/angka).';
-  if (!validName($('sname').value)) return 'Isi nama lengkap.';
-  if (!validSeat($('seat').value)) return 'Isi nomor PC / kursi.';
-  return '';
+// Required fields: NIM, name, PC number. Errors show under a field once it has been visited,
+// or all at once when the student clicks a locked button.
+const FIELDS = [
+  ['nim',   v => !v.trim() ? 'NIM wajib diisi.' : validNim(v.trim()) ? '' : 'NIM hanya huruf/angka, 4–20 karakter.'],
+  ['sname', v => validName(v) ? '' : 'Nama lengkap wajib diisi.'],
+  ['seat',  v => validSeat(v) ? '' : 'Nomor PC / kursi wajib diisi.'],
+];
+const touched = {};
+function showFieldErrors(all) {         // returns the id of the first field with a problem, or ''
+  let first = '';
+  FIELDS.forEach(([id, check]) => {
+    const msg = check($(id).value);
+    if (all && msg) touched[id] = true;
+    const show = !!msg && !!touched[id];
+    $(id + 'Err').textContent = show ? msg : '';
+    $(id).classList.toggle('bad', show);
+    const star = document.querySelector('label[for="' + id + '"] .req');   // * disappears once the field is OK
+    if (star) star.classList.toggle('hidden', !msg);
+    if (msg && !first) first = id;
+  });
+  return first;
 }
+function dataProblem() { return FIELDS.some(([id, check]) => !!check($(id).value)); }
+
 function refreshSetup() {
-  const ok = trackLive();
+  const shared = trackLive();
   const problem = dataProblem();
-  $('dataHint').textContent = problem;
-  $('dataHint').classList.toggle('hidden', !problem);
-  $('shareOk').classList.toggle('hidden', !ok);
-  $('btnShare').disabled = !!problem || ok;          // once shared, no need to share again
-  $('btnStart').disabled = !(ok && S.formUrl && !problem);
+  showFieldErrors(false);
+  if (!problem && $('err').textContent === 'Lengkapi data di langkah 2 dulu.') showErr('');
+  $('shareOk').classList.toggle('hidden', !shared);
+  $('btnShare').disabled = shared;                                   // already shared: nothing to do
+  $('btnShare').classList.toggle('locked', problem && !shared);
+  $('btnStart').classList.toggle('locked', !(shared && S.formUrl && !problem));
+}
+
+/** A click on a locked button: show every missing field and jump to the first one. */
+function blockIfIncomplete() {
+  const first = showFieldErrors(true);
+  if (!first) return false;
+  showErr('Lengkapi data di langkah 2 dulu.');
+  $(first).focus();
+  return true;
 }
 
 function formEmbedUrl() {
@@ -383,9 +418,10 @@ function formEmbedUrl() {
 
 async function startQuiz() {
   const nim = $('nim').value.trim();
-  if (!validNim(nim)) { showErr('NIM belum benar.'); return; }
-  if (dataProblem()) { showErr(dataProblem()); return; }
+  if (blockIfIncomplete()) return;
   if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
+  if (!S.formUrl) { showErr('Kuis belum dimuat — klik "Coba lagi" di atas.'); return; }
+  showErr('');
   S.nim = nim; S.name = $('sname').value.trim().replace(/\s+/g, ' ').slice(0, 60); S.seat = $('seat').value.trim().slice(0, 20);
   try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, name: S.name, seat: S.seat })); } catch (e) {}
 
@@ -441,14 +477,15 @@ async function finish() {
 /* ---------------- wiring ---------------- */
 $('cfgRetry').onclick = loadConfig;
 $('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
-$('btnShare').onclick = async () => { if (dataProblem()) { refreshSetup(); return; } await shareScreen(); refreshSetup(); };
+$('btnShare').onclick = async () => { if (blockIfIncomplete()) return; showErr(''); await shareScreen(); refreshSetup(); };
 $('btnStart').onclick = startQuiz;
 $('btnFinish').onclick = finish;
 $('ovFinish').onclick = finish;   // the overlay covers the top bar, so Selesai must be reachable from here too
 $('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
-$('nim').addEventListener('input', refreshSetup);
-$('sname').addEventListener('input', refreshSetup);
-$('seat').addEventListener('input', refreshSetup);
+FIELDS.forEach(([id]) => {
+  $(id).addEventListener('input', refreshSetup);
+  $(id).addEventListener('blur', () => { touched[id] = true; refreshSetup(); });   // error appears after leaving the field
+});
 document.addEventListener('visibilitychange', checkAway);
 document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
 window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
