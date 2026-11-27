@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuis</title>
+<style>
+  :root { --bar: 36px; --line: 8px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #1d1f23; }
+  .hidden { display: none !important; }
+
+  /* ---------- setup + done cards ---------- */
+  .card { max-width: 580px; margin: 5vh auto; background: #fff; border-radius: 12px; padding: 26px 32px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #5b6270; margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
+  .step { border-top: 1px solid #eceef1; padding: 14px 0; }
+  .step h2 { font-size: 15px; margin: 0 0 8px; }
+  .step p { margin: 0 0 10px; font-size: 14px; color: #3b404a; line-height: 1.45; }
+  label { display: block; font-size: 13px; color: #5b6270; margin: 8px 0 4px; }
+  input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #cfd3da; border-radius: 8px; }
+  button { font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 8px; border: 0; background: #1f5fbf; color: #fff; cursor: pointer; }
+  button:disabled { background: #aab3c2; cursor: not-allowed; }
+  button.secondary { background: #e8ebf0; color: #1d1f23; }
+  .ok { color: #1a7f37; font-weight: 600; font-size: 14px; margin-left: 10px; }
+  .err { color: #b42318; font-size: 14px; margin-top: 6px; min-height: 1em; }
+
+  /* ---------- quiz screen ---------- */
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 14px;
+         padding: 0 12px; background: #111; color: #fff; font-size: 15px; z-index: 5; }
+  #bar .id { font-weight: 700; letter-spacing: .3px; }
+  #bar .muted { color: #9fd59f; font-size: 13px; }
+  #bar .muted.bad { color: #ff9b9b; }
+  #bar .spacer { flex: 1; }
+  #bar button { padding: 5px 14px; font-size: 13px; background: #2d2f33; }
+  /* the colour strip: same colour on every screen in the room, changes every minute */
+  #band { position: fixed; top: var(--bar); left: 0; right: 0; height: var(--line); z-index: 5; }
+  #frame { position: fixed; top: calc(var(--bar) + var(--line)); left: 0; right: 0; bottom: 0;
+           width: 100%; height: calc(100% - var(--bar) - var(--line)); border: 0; background: #fff; }
+
+  /* ---------- overlay (not fullscreen / not sharing) ---------- */
+  #overlay { position: fixed; inset: 0; background: rgba(150, 18, 18, .95); color: #fff; display: flex; flex-direction: column;
+             align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 24px; }
+  #overlay h2 { font-size: 30px; margin: 0 0 10px; }
+  #overlay p { font-size: 17px; margin: 0 0 22px; max-width: 640px; line-height: 1.45; }
+  #overlay button { font-size: 18px; padding: 14px 26px; background: #fff; color: #961212; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ================= SETUP SCREEN ================= -->
+<section id="setup" class="card">
+  <h1 id="examTitle">Kuis</h1>
+  <p class="err"><span id="cfgMsg"></span> <button id="cfgRetry" class="secondary hidden" type="button">Coba lagi</button></p>
+  <p id="closedNote" class="sub hidden"><b>Kuis belum dibuka.</b> Tetap selesaikan langkah 1–4; soal muncul otomatis saat dosen membukanya.</p>
+  <p class="sub">Selama kuis, halaman ini mencatat kapan kamu keluar dari kuis, dan mengambil tangkapan layar
+    (seluruh layar) secara berkala serta setiap kali kamu keluar. Dosen melihatnya secara langsung.</p>
+
+  <div class="step">
+    <h2>1. Masuk ke akun Google</h2>
+    <p>Masuk dengan akun Google yang dipakai untuk kuis (kalau sudah masuk, lewati). Setelah itu kembali ke tab ini.</p>
+    <button class="secondary" id="btnSignin" type="button">Buka halaman masuk Google</button>
+  </div>
+
+  <div class="step">
+    <h2>2. Isi data</h2>
+    <label for="nim">NIM</label>
+    <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
+    <label for="seat">Nomor PC / kursi (lihat label di PC)</label>
+    <input id="seat" autocomplete="off" placeholder="contoh: 07">
+  </div>
+
+  <div class="step">
+    <h2>3. Bagikan layar</h2>
+    <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
+    <button id="btnShare" type="button">Bagikan layar</button>
+    <span id="shareOk" class="ok hidden">✓ Layar dibagikan</span>
+  </div>
+
+  <div class="step">
+    <h2>4. Mulai kuis</h2>
+    <p>Kuis terbuka dalam layar penuh. Setelah itu, cabut keyboard sesuai arahan dosen.</p>
+    <button id="btnStart" type="button" disabled>Mulai kuis</button>
+  </div>
+  <div id="err" class="err"></div>
+</section>
+
+<!-- ================= QUIZ SCREEN ================= -->
+<section id="quiz" class="hidden">
+  <div id="bar">
+    <span class="id" id="barId"></span>
+    <span class="muted" id="barStatus">● dipantau</span>
+    <span class="spacer"></span>
+    <button id="btnFinish" type="button">Selesai</button>
+  </div>
+  <div id="band"></div>
+  <iframe id="frame" title="Kuis"></iframe>
+</section>
+
+<div id="overlay" class="hidden">
+  <h2 id="ovTitle"></h2>
+  <p id="ovText"></p>
+  <button id="ovBtn" type="button"></button>
+</div>
+
+<!-- ================= DONE SCREEN ================= -->
+<section id="done" class="card hidden">
+  <h1>Selesai ✓</h1>
+  <p class="sub">Pemantauan sudah berhenti. Terima kasih.</p>
+  <p class="sub"><b>Penting:</b> keluar dari akun Google sebelum meninggalkan PC.</p>
+  <button id="btnSignout" type="button">Keluar dari akun Google</button>
+</section>
+
+<!-- hidden video element: fallback source for screenshots -->
+<video id="vid" muted playsinline style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   CHANGE THESE  ▼▼▼
+   ===================================================================== */
+const CONFIG = {
+  // ▼ CHANGE (once, ever): your Apps Script web app URL (Deploy → Web app → the URL ending in /exec)
+  //   This is the ONLY line to edit. Which Form to show is set per quiz in the Sheet
+  //   (Exam monitor → Start new exam), so this page never needs re-uploading.
+  ENDPOINT: 'https://script.google.com/macros/s/PASTE_YOUR_DEPLOYMENT_ID/exec',
+
+  // --- tuning (fine as is) ---
+  HEARTBEAT_SEC: 15,      // "I'm alive" ping. The dashboard turns red after 60 s of silence.
+  PERIODIC_SHOT_SEC: 60,  // a screenshot every N seconds even when everything is fine
+  AWAY_SHOT_SEC: 10,      // while the student is away from the quiz: one every N seconds
+  LEAVE_GRACE_MS: 1000,   // focus loss shorter than this is ignored (tab switches count instantly)
+  SHOT_WIDTH: 1280,       // screenshot width in pixels (smaller = less Drive space)
+  SHOT_QUALITY: 0.55,     // JPEG quality 0–1
+  BAND_SEC: 60,           // colour strip changes every N seconds. MUST match BAND_SEC in Code.gs
+};
+/* ===================================================================== */
+
+// Must match PALETTE in Code.gs, in the same order.
+const PALETTE = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#f5f5f5'];
+
+const $ = id => document.getElementById(id);
+const S = {
+  nim: '', seat: '', sid: uid(),
+  formUrl: '', exam: '', open: null,
+  stream: null, track: null, ic: null,
+  started: false, finished: false, fsUnavailable: false,
+  away: false, awaySince: 0, awayWhy: '', pendingAway: 0,
+  awayTotalMs: 0, leaves: 0, fsExits: 0, shareStops: 0,
+  offset: 0, lastOkAt: 0, lastShotAt: 0, shotBusy: false,
+  timers: [],
+};
+
+function uid() {
+  try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+}
+
+/* ---------------- talking to the backend ---------------- */
+function base() { return { exam: S.exam, nim: S.nim, seat: S.seat, sid: S.sid }; }
+
+// Which Form, its title, and whether it's open — all come from the Sheet.
+function loadConfig() {
+  $('cfgMsg').textContent = 'Memuat kuis…';
+  $('cfgRetry').classList.add('hidden');
+  return fetch(CONFIG.ENDPOINT + '?config=1')
+    .then(r => r.json())
+    .then(j => {
+      if (!j || !j.ok || !j.formUrl) throw new Error('no exam');
+      S.formUrl = j.formUrl; S.exam = j.exam || 'Kuis';
+      if (typeof j.t === 'number') S.offset = j.t - Date.now();
+      $('examTitle').textContent = S.exam; document.title = S.exam;
+      setOpen(j.open);
+      $('cfgMsg').textContent = '';
+    })
+    .catch(() => {
+      $('cfgMsg').textContent = 'Kuis belum bisa dimuat (belum disiapkan dosen, atau koneksi bermasalah).';
+      $('cfgRetry').classList.remove('hidden');
+    })
+    .then(refreshSetup);
+}
+
+// Quiz opened/closed from the dashboard. When it opens, reload the embedded Form
+// (it was showing "not accepting responses"), so students don't have to do anything.
+function setOpen(open) {
+  if (typeof open !== 'boolean') return;
+  const was = S.open;
+  S.open = open;
+  $('closedNote').classList.toggle('hidden', open);
+  if (was === false && open && S.started && !S.finished) $('frame').src = formEmbedUrl();
+}
+
+function post(obj) {
+  // Plain text body → no CORS preflight, which Apps Script can't answer.
+  const body = JSON.stringify(Object.assign(base(), obj));
+  return fetch(CONFIG.ENDPOINT, { method: 'POST', body })
+    .then(r => r.json())
+    .then(j => {
+      if (j && typeof j.t === 'number') { S.offset = j.t - Date.now(); S.lastOkAt = Date.now(); }
+      if (j) setOpen(j.open);
+      return j;
+    })
+    .catch(() => null);
+}
+function beacon(obj) {   // fire-and-forget, survives the tab closing
+  try { navigator.sendBeacon(CONFIG.ENDPOINT, new Blob([JSON.stringify(Object.assign(base(), obj))], { type: 'text/plain' })); } catch (e) {}
+}
+function event(type, detail) { return post({ kind: 'event', type, detail: detail || '' }); }
+
+function trackLive() { return !!(S.track && S.track.readyState === 'live'); }
+function isFs() { return !!document.fullscreenElement; }
+function awayNowMs() { return S.away ? Date.now() - S.awaySince : 0; }
+
+function snapshot() {
+  return {
+    visible: document.visibilityState === 'visible', focused: document.hasFocus(),
+    fs: isFs(), fsUnavailable: S.fsUnavailable, sharing: trackLive(),
+    away: S.away, awayNowMs: awayNowMs(), awayTotalMs: S.awayTotalMs + awayNowMs(),
+    leaves: S.leaves, fsExits: S.fsExits, shareStops: S.shareStops, finished: S.finished,
+  };
+}
+function heartbeat() { return post({ kind: 'hb', st: snapshot() }); }
+
+/* ---------------- screen sharing + screenshots ---------------- */
+async function shareScreen() {
+  showErr('');
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'monitor', frameRate: 5 },
+      audio: false,
+      selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include',
+    });
+    const track = stream.getVideoTracks()[0];
+    const surface = track.getSettings().displaySurface;
+    if (surface && surface !== 'monitor') {
+      track.stop();
+      showErr('Yang dibagikan harus "Seluruh layar" (Entire screen), bukan satu tab/jendela. Coba lagi.');
+      return false;
+    }
+    S.stream = stream; S.track = track;
+    S.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null;
+    const v = $('vid'); v.srcObject = stream; v.play().catch(() => {});
+    track.addEventListener('ended', onShareEnded);
+    return true;
+  } catch (e) {
+    showErr('Berbagi layar dibatalkan atau diblokir. Klik "Bagikan layar" lagi.');
+    return false;
+  }
+}
+
+function onShareEnded() {
+  if (!S.started || S.finished) { refreshSetup(); return; }
+  S.shareStops++;
+  event('share_stopped');
+  heartbeat();
+  updateOverlay();
+}
+
+async function grabJpegBase64() {
+  if (!trackLive()) return null;
+  let bmp = null;
+  if (S.ic) { try { bmp = await S.ic.grabFrame(); } catch (e) { bmp = null; } }
+  const v = $('vid');
+  const src = bmp || v;
+  const sw = bmp ? bmp.width : v.videoWidth, sh = bmp ? bmp.height : v.videoHeight;
+  if (!sw || !sh) return null;
+  const w = Math.min(CONFIG.SHOT_WIDTH, sw), h = Math.round(sh * w / sw);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(src, 0, 0, w, h);
+  if (bmp && bmp.close) bmp.close();
+  return c.toDataURL('image/jpeg', CONFIG.SHOT_QUALITY).split(',')[1];
+}
+
+async function shot(reason) {
+  if (S.shotBusy || !trackLive()) return;           // never pile uploads up
+  if (Date.now() - S.lastShotAt < 1500) return;
+  S.shotBusy = true; S.lastShotAt = Date.now();
+  try {
+    const img = await grabJpegBase64();
+    if (img) await post({ kind: 'shot', reason, img });
+  } finally { S.shotBusy = false; }
+}
+
+/* ---------------- leaving / returning ---------------- */
+function checkAway() {
+  if (!S.started || S.finished) return;
+  const hidden = document.visibilityState !== 'visible';
+  const awayNow = hidden || !document.hasFocus();
+  const now = Date.now();
+  if (awayNow) {
+    if (S.away) return;
+    if (!S.pendingAway) S.pendingAway = now;
+    if (hidden || now - S.pendingAway >= CONFIG.LEAVE_GRACE_MS) {
+      S.away = true; S.awaySince = S.pendingAway; S.pendingAway = 0; S.leaves++;
+      S.awayWhy = hidden ? 'tab-or-minimised' : 'other-window-or-app';
+      event('leave', S.awayWhy);
+      heartbeat();
+      shot('leave');
+      setTimeout(() => { if (S.away) { S.lastShotAt = 0; shot('leave+2s'); } }, 2000);
+    }
+  } else {
+    S.pendingAway = 0;
+    if (!S.away) return;
+    const dur = now - S.awaySince;
+    S.away = false; S.awayTotalMs += dur;
+    event('return', String(Math.round(dur / 1000)));
+    heartbeat();
+    S.lastShotAt = 0; shot('return');
+  }
+}
+
+/* ---------------- fullscreen ---------------- */
+async function goFullscreen() {
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); return true; }
+  catch (e) { return false; }
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!S.started || S.finished) return;
+  if (!isFs()) { S.fsExits++; event('fullscreen_exit'); heartbeat(); S.lastShotAt = 0; shot('fullscreen_exit'); }
+  updateOverlay();
+});
+
+function updateOverlay() {
+  const ov = $('overlay');
+  if (!S.started || S.finished) { ov.classList.add('hidden'); return; }
+  if (!trackLive()) {
+    $('ovTitle').textContent = 'Berbagi layar berhenti';
+    $('ovText').textContent = 'Ini sudah tercatat. Klik tombol di bawah, pilih "Seluruh layar", lalu Bagikan untuk melanjutkan kuis.';
+    $('ovBtn').textContent = 'Bagikan layar lagi';
+    $('ovBtn').onclick = async () => { if (await shareScreen()) { event('share_restored'); heartbeat(); updateOverlay(); } };
+    ov.classList.remove('hidden');
+  } else if (!isFs() && !S.fsUnavailable) {
+    $('ovTitle').textContent = 'Kembali ke kuis';
+    $('ovText').textContent = 'Kamu keluar dari layar penuh. Ini sudah tercatat. Klik tombol di bawah untuk melanjutkan.';
+    $('ovBtn').textContent = 'Kembali ke layar penuh';
+    $('ovBtn').onclick = async () => { if (!(await goFullscreen())) { S.fsUnavailable = true; event('fullscreen_unavailable'); } updateOverlay(); };
+    ov.classList.remove('hidden');
+  } else {
+    ov.classList.add('hidden');
+  }
+}
+
+/* ---------------- setup flow ---------------- */
+function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
+function showErr(msg) { $('err').textContent = msg; }
+function refreshSetup() {
+  const ok = trackLive();
+  $('shareOk').classList.toggle('hidden', !ok);
+  $('btnStart').disabled = !(ok && S.formUrl && validNim($('nim').value.trim()));
+}
+
+function formEmbedUrl() {
+  const u = new URL(S.formUrl);
+  u.searchParams.set('embedded', 'true');
+  return u.toString();
+}
+
+async function startQuiz() {
+  const nim = $('nim').value.trim();
+  if (!validNim(nim)) { showErr('NIM belum benar.'); return; }
+  if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
+  S.nim = nim; S.seat = $('seat').value.trim().slice(0, 20);
+  try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, seat: S.seat })); } catch (e) {}
+
+  const fsOk = await goFullscreen();          // uses this click as the required user gesture
+  if (!fsOk) S.fsUnavailable = true;
+
+  $('setup').classList.add('hidden');
+  $('quiz').classList.remove('hidden');
+  $('barId').textContent = 'NIM ' + S.nim + (S.seat ? '  ·  PC ' + S.seat : '');
+  $('frame').src = formEmbedUrl();
+  S.started = true;
+
+  event('start', 'screen ' + screen.width + 'x' + screen.height + (fsOk ? '' : ' | fullscreen unavailable'));
+  heartbeat();
+  S.lastShotAt = 0; setTimeout(() => shot('start'), 1500);
+
+  S.timers.push(setInterval(checkAway, 500));
+  S.timers.push(setInterval(heartbeat, CONFIG.HEARTBEAT_SEC * 1000));
+  S.timers.push(setInterval(tick, 1000));
+}
+
+function tick() {
+  if (!S.started || S.finished) return;
+  const now = Date.now();
+  if (S.away) { if (now - S.lastShotAt >= CONFIG.AWAY_SHOT_SEC * 1000) shot('away'); }
+  else if (now - S.lastShotAt >= CONFIG.PERIODIC_SHOT_SEC * 1000) shot('periodic');
+  const connected = now - S.lastOkAt < (CONFIG.HEARTBEAT_SEC * 2 + 10) * 1000;
+  $('barStatus').textContent = !connected ? '● koneksi ke pemantau terputus'
+    : S.open === false ? '● dipantau — menunggu kuis dibuka dosen' : '● dipantau';
+  $('barStatus').classList.toggle('bad', !connected);
+}
+
+function paintBand() {
+  const slot = Math.floor((Date.now() + S.offset) / (CONFIG.BAND_SEC * 1000));
+  $('band').style.background = PALETTE[slot % PALETTE.length];
+}
+
+async function finish() {
+  if (!confirm('Sudah klik "Kirim" (Submit) di formulir?\n\nKlik OK untuk mengakhiri pemantauan.')) return;
+  S.finished = true;
+  S.timers.forEach(clearInterval);
+  await event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
+  await heartbeat();
+  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+  if (isFs()) { try { await document.exitFullscreen(); } catch (e) {} }
+  try { localStorage.removeItem('examMonitor'); } catch (e) {}
+  $('overlay').classList.add('hidden');
+  $('quiz').classList.add('hidden');
+  $('frame').src = 'about:blank';
+  $('done').classList.remove('hidden');
+}
+
+/* ---------------- wiring ---------------- */
+$('cfgRetry').onclick = loadConfig;
+$('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
+$('btnShare').onclick = async () => { await shareScreen(); refreshSetup(); };
+$('btnStart').onclick = startQuiz;
+$('btnFinish').onclick = finish;
+$('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
+$('nim').addEventListener('input', refreshSetup);
+document.addEventListener('visibilitychange', checkAway);
+document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
+window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
+
+// If the page was closed by accident mid-quiz, pre-fill so the student can restart with the mouse only.
+try {
+  const saved = JSON.parse(localStorage.getItem('examMonitor') || 'null');
+  if (saved) { $('nim').value = saved.nim || ''; $('seat').value = saved.seat || ''; }
+} catch (e) {}
+
+setInterval(paintBand, 1000); paintBand();
+refreshSetup();
+loadConfig();
+})();
+</script>
+</body>
+</html>
