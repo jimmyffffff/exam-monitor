@@ -4,59 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kuis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --bar: 36px; --line: 0px; }
+  /* Same language as the lecturer's dashboard: chalk, slate ink, one ink-blue for actions. */
+  :root {
+    --bar: 44px; --line: 0px;
+    --chalk: #EEF1F4; --paper: #FFFFFF; --ink: #1B2430; --muted: #5B6675; --rule: #D7DDE5; --rule-strong: #B9C2CE;
+    --blue: #2347A8; --blue-soft: #E8EDF9; --jade: #1F8A5B; --jade-soft: #E3F3EB; --red: #C2362F; --red-soft: #FBE8E6;
+    --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #1d1f23; }
+  html, body { margin: 0; height: 100%; font-family: var(--font); font-size: 15px; line-height: 1.5; background: var(--chalk); color: var(--ink); }
+  button, input { font: inherit; color: inherit; }
   .hidden { display: none !important; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
-  /* ---------- setup + done cards ---------- */
-  .card { max-width: 580px; margin: 5vh auto; background: #fff; border-radius: 12px; padding: 26px 32px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  .sub { color: #5b6270; margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
-  .step { border-top: 1px solid #eceef1; padding: 14px 0; }
-  .step h2 { font-size: 15px; margin: 0 0 8px; }
-  .step p { margin: 0 0 10px; font-size: 14px; color: #3b404a; line-height: 1.45; }
-  label { display: block; font-size: 13px; color: #5b6270; margin: 8px 0 4px; }
-  input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #cfd3da; border-radius: 8px; }
-  button { font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 8px; border: 0; background: #1f5fbf; color: #fff; cursor: pointer; }
-  button:disabled { background: #aab3c2; cursor: not-allowed; }
-  button.secondary { background: #e8ebf0; color: #1d1f23; }
-  .ok { color: #1a7f37; font-weight: 600; font-size: 14px; margin-left: 10px; }
-  .err { color: #b42318; font-size: 14px; margin-top: 6px; min-height: 1em; }
-  .req { color: #b42318; font-weight: 700; }
-  .step .ferr { color: #b42318; font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
+  /* ---------- buttons ---------- */
+  button { font-weight: 700; font-size: 15px; padding: 11px 18px; border-radius: 10px; border: 1px solid var(--blue);
+           background: var(--blue); color: #fff; cursor: pointer; }
+  button:hover { background: #1B3A8F; }
+  button.secondary { background: var(--paper); color: var(--ink); border-color: var(--rule-strong); }
+  button.secondary:hover { border-color: var(--ink); background: var(--paper); }
+  button.locked { background: #C5CCD6; border-color: #C5CCD6; color: #fff; }   /* still clickable: a click shows what's missing */
+  button:disabled { opacity: .6; cursor: default; }
+
+  /* ---------- the exam sheet (setup + done) ---------- */
+  .card { width: min(600px, calc(100% - 28px)); margin: 6vh auto 40px; background: var(--paper); border: 1px solid var(--rule);
+          border-radius: 16px; padding: 30px 34px 28px; }
+  h1 { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  #closedNote { background: var(--blue-soft); color: var(--ink); border-radius: 10px; padding: 10px 14px; }
+  .err { color: var(--red); font-size: 14px; font-weight: 600; margin: 6px 0 0; min-height: 0; }
+  .err:empty { display: none; }
+  #cfgMsg:empty + #cfgRetry.hidden { display: none; }
+
+  ol.steps { list-style: none; margin: 22px 0 0; padding: 0; counter-reset: step; }
+  .step { position: relative; padding: 4px 0 24px 52px; counter-increment: step; }
+  .step::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%;
+                  display: grid; place-items: center; font-weight: 800; font-size: 15px; background: var(--paper);
+                  border: 2px solid var(--rule-strong); color: var(--muted); }
+  .step::after { content: ''; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--rule); }
+  .step:last-child { padding-bottom: 4px; }
+  .step:last-child::after { display: none; }
+  .step.now::before { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
+  .step.done::before { content: '✓'; background: var(--jade); border-color: var(--jade); color: #fff; }
+  .step.done::after { background: var(--jade); }
+  .step h2 { font-size: 17px; font-weight: 700; margin: 4px 0 6px; }
+  .step p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .step p b { color: var(--ink); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 5px; }
+  input { width: 100%; padding: 11px 13px; font-size: 16px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--paper); }
+  input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px var(--blue-soft); }
+  input.bad { border-color: var(--red); background: var(--red-soft); }
+  .req { color: var(--red); font-weight: 800; }
+  .step .ferr { color: var(--red); font-size: 13px; font-weight: 600; margin: 5px 0 0; }
   .step .ferr:empty { display: none; }
-  input.bad { border-color: #b42318; background: #fff6f5; box-shadow: inset 0 0 0 1px #b42318; }
-  button.locked { background: #aab3c2; }     /* looks unavailable but still clickable: a click shows what's missing */
+  .ok { color: var(--jade); font-weight: 700; font-size: 14px; margin-left: 12px; }
+  #err { margin-top: 4px; }
 
   /* ---------- quiz screen ---------- */
-  #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 14px;
-         padding: 0 12px; background: #111; color: #fff; font-size: 15px; z-index: 5; }
-  #bar .id { font-weight: 700; letter-spacing: .3px; }
-  #bar .muted { color: #9fd59f; font-size: 13px; }
-  #bar .muted.bad { color: #ff9b9b; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 18px;
+         padding: 0 10px 0 16px; background: var(--ink); color: #fff; font-size: 14px; z-index: 5; }
+  #bar .id { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar .muted { color: #8EE0B6; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  #bar .muted.bad { color: #FFA19B; }
   #bar .spacer { flex: 1; }
-  #bar button { padding: 5px 14px; font-size: 13px; background: #2d2f33; }
-  /* the colour strip: same colour on every screen in the room, changes every minute */
+  #bar button { padding: 6px 14px; font-size: 13px; border-radius: 8px; background: transparent; border-color: #4A5667; color: #fff; }
+  #bar button:hover { border-color: #fff; }
+  #bar #btnFinish { background: #fff; color: var(--ink); border-color: #fff; }
   #frame { position: fixed; top: calc(var(--bar) + var(--line)); left: 0; right: 0; bottom: 0;
            width: 100%; height: calc(100% - var(--bar) - var(--line)); border: 0; background: #fff; }
 
-  /* ---------- overlay (not fullscreen / not sharing) ---------- */
-  #overlay { position: fixed; inset: 0; background: rgba(150, 18, 18, .95); color: #fff; display: flex; flex-direction: column;
+  /* ---------- "go back" screen ---------- */
+  #overlay { position: fixed; inset: 0; background: var(--red); color: #fff; display: flex; flex-direction: column;
              align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 24px; }
-  #overlay h2 { font-size: 30px; margin: 0 0 10px; }
-  #overlay p { font-size: 17px; margin: 0 0 22px; max-width: 640px; line-height: 1.45; }
-  #overlay button { font-size: 18px; padding: 14px 26px; background: #fff; color: #961212; font-weight: 700; }
-  #help { position: fixed; inset: 0; z-index: 11; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #help .helpCard { background: #fff; border-radius: 12px; padding: 22px 26px; max-width: 620px; font-size: 15px; line-height: 1.5; }
-  #help h2 { margin: 0 0 10px; font-size: 20px; }
-  #help ol { margin: 0 0 12px; padding-left: 20px; }
-  #help p { margin: 0 0 10px; }
-  #help .helpNote { color: #5b6270; font-size: 14px; }
-  #help .helpBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-  #overlay button.ovLink { margin-top: 28px; font-size: 15px; font-weight: 400; padding: 8px 12px;
-                           background: transparent; color: #fff; text-decoration: underline; }
+  #overlay h2 { font-size: 34px; line-height: 1.15; font-weight: 800; margin: 0 0 12px; }
+  #overlay p { font-size: 17px; margin: 0 0 26px; max-width: 560px; }
+  #overlay #ovBtn { font-size: 18px; padding: 14px 28px; background: #fff; color: var(--red); border-color: #fff; }
+  #overlay button.ovLink { margin-top: 26px; font-size: 15px; font-weight: 600; padding: 8px 12px; background: transparent;
+                           border-color: transparent; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ---------- dialogs: help + finish ---------- */
+  #help, #dlg { position: fixed; inset: 0; z-index: 11; background: rgba(27,36,48,.5); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #dlg { z-index: 12; }
+  .helpCard, #dlg .box { background: var(--paper); border-radius: 16px; padding: 24px 26px; width: min(600px, 100%); }
+  #dlg .box { width: min(440px, 100%); }
+  #help h2, #dlg h2 { margin: 0 0 12px; font-size: 21px; font-weight: 800; }
+  #help ol { margin: 0 0 14px; padding-left: 22px; }
+  #help li { margin: 4px 0; }
+  #help p { margin: 0 0 12px; }
+  #help .helpNote, #dlg p { color: var(--muted); font-size: 14px; }
+  #help .helpBtns, #dlg .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #dlg .acts { justify-content: flex-end; margin-top: 20px; }
+
+  /* ---------- done ---------- */
+  #done { text-align: center; }
+  #done .tick { width: 64px; height: 64px; margin: 4px auto 14px; border-radius: 50%; background: var(--jade); color: #fff;
+                display: grid; place-items: center; font-size: 34px; font-weight: 800; }
+  #done .note { background: var(--blue-soft); border-radius: 10px; padding: 12px 14px; margin: 18px 0; text-align: left; font-size: 14px; }
+
+  @media (max-width: 560px) { .card { padding: 24px 20px; } .step { padding-left: 46px; } h1 { font-size: 22px; } }
 </style>
 </head>
 <body>
@@ -66,17 +115,18 @@
   <h1 id="examTitle">Kuis</h1>
   <p class="err"><span id="cfgMsg"></span> <button id="cfgRetry" class="secondary hidden" type="button">Coba lagi</button></p>
   <p id="closedNote" class="sub hidden"><b>Kuis belum dibuka.</b> Tetap selesaikan langkah 1–4; soal muncul otomatis saat dosen membukanya.</p>
-  <p class="sub">Selama kuis, halaman ini mencatat kapan kamu keluar dari kuis, dan mengambil tangkapan layar
-    (seluruh layar) secara berkala serta setiap kali kamu keluar. Dosen melihatnya secara langsung.</p>
+  <p class="sub">Selama kuis, halaman ini mencatat kapan kamu keluar dari kuis dan mengambil tangkapan layar
+    seluruh layar secara berkala dan setiap kali kamu keluar. Dosen melihatnya secara langsung.</p>
 
-  <div class="step">
-    <h2>1. Masuk ke akun Google</h2>
+  <ol class="steps">
+  <li class="step" id="st1">
+    <h2>Masuk ke akun Google</h2>
     <p>Masuk dengan akun Google yang dipakai untuk kuis (kalau sudah masuk, lewati). Setelah itu kembali ke tab ini.</p>
     <button class="secondary" id="btnSignin" type="button">Buka halaman masuk Google</button>
-  </div>
+  </li>
 
-  <div class="step">
-    <h2>2. Isi data</h2>
+  <li class="step" id="st2">
+    <h2>Isi data</h2>
     <label for="nim">NIM <span class="req">*</span></label>
     <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
     <div class="ferr" id="nimErr"></div>
@@ -86,20 +136,21 @@
     <label for="seat">Nomor PC / kursi (lihat label di PC) <span class="req">*</span></label>
     <input id="seat" autocomplete="off" placeholder="contoh: 07">
     <div class="ferr" id="seatErr"></div>
-  </div>
+  </li>
 
-  <div class="step">
-    <h2>3. Bagikan layar</h2>
+  <li class="step" id="st3">
+    <h2>Bagikan layar</h2>
     <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
     <button id="btnShare" type="button" class="locked">Bagikan layar</button>
-    <span id="shareOk" class="ok hidden">✓ Layar dibagikan</span>
-  </div>
+    <span id="shareOk" class="ok hidden">Layar dibagikan</span>
+  </li>
 
-  <div class="step">
-    <h2>4. Mulai kuis</h2>
+  <li class="step" id="st4">
+    <h2>Mulai kuis</h2>
     <p>Kuis terbuka dalam layar penuh. Setelah itu, cabut keyboard sesuai arahan dosen.</p>
     <button id="btnStart" type="button" class="locked">Mulai kuis</button>
-  </div>
+  </li>
+  </ol>
   <div id="err" class="err"></div>
 </section>
 
@@ -107,7 +158,7 @@
 <section id="quiz" class="hidden">
   <div id="bar">
     <span class="id" id="barId"></span>
-    <span class="muted" id="barStatus">● dipantau</span>
+    <span class="muted" id="barStatus">Dipantau</span>
     <span class="spacer"></span>
     <button id="btnHelp" type="button">Soal tidak muncul?</button>
     <button id="btnFinish" type="button">Selesai</button>
@@ -145,11 +196,23 @@
 
 <!-- ================= DONE SCREEN ================= -->
 <section id="done" class="card hidden">
-  <h1>Selesai ✓</h1>
+  <div class="tick" aria-hidden="true">✓</div>
+  <h1>Selesai</h1>
   <p class="sub">Pemantauan sudah berhenti. Terima kasih.</p>
-  <p class="sub"><b>Penting:</b> keluar dari akun Google sebelum meninggalkan PC.</p>
+  <p class="note"><b>Sebelum meninggalkan PC:</b> keluar dari akun Google supaya mahasiswa berikutnya tidak masuk ke akunmu.</p>
   <button id="btnSignout" type="button">Keluar dari akun Google</button>
 </section>
+
+<div id="dlg" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="box">
+    <h2 id="dlgT"></h2>
+    <p id="dlgB"></p>
+    <div class="acts">
+      <button id="dlgCancel" type="button" class="secondary">Batal</button>
+      <button id="dlgOk" type="button">OK</button>
+    </div>
+  </div>
+</div>
 
 <!-- hidden video element: fallback source for screenshots -->
 <video id="vid" muted playsinline style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
@@ -283,7 +346,7 @@ async function shareScreen() {
       return false;
     }
     S.stream = stream; S.track = track;
-    S.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null;
+    try { S.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null; } catch (e) { S.ic = null; }  // optional; the <video> fallback works too
     const v = $('vid'); v.srcObject = stream; v.play().catch(() => {});
     track.addEventListener('ended', onShareEnded);
     return true;
@@ -423,6 +486,10 @@ function refreshSetup() {
   $('btnShare').disabled = shared;                                   // already shared: nothing to do
   $('btnShare').classList.toggle('locked', problem && !shared);
   $('btnStart').classList.toggle('locked', !(shared && S.formUrl && !problem));
+  const st2 = !problem, st3 = shared;
+  $('st2').className = 'step' + (st2 ? ' done' : ' now');
+  $('st3').className = 'step' + (st3 ? ' done' : st2 ? ' now' : '');
+  $('st4').className = 'step' + (st2 && st3 ? ' now' : '');
 }
 
 /** A click on a locked button: show every missing field and jump to the first one. */
@@ -473,13 +540,25 @@ function tick() {
   if (S.away) { if (now - S.lastShotAt >= CONFIG.AWAY_SHOT_SEC * 1000) shot('away'); }
   else if (now - S.lastShotAt >= CONFIG.PERIODIC_SHOT_SEC * 1000) shot('periodic');
   const connected = now - S.lastOkAt < (CONFIG.HEARTBEAT_SEC * 2 + 10) * 1000;
-  $('barStatus').textContent = !connected ? '● koneksi ke pemantau terputus'
-    : S.open === false ? '● dipantau — menunggu kuis dibuka dosen' : '● dipantau';
+  $('barStatus').textContent = !connected ? 'Koneksi ke pemantau terputus'
+    : S.open === false ? 'Dipantau, menunggu kuis dibuka' : 'Dipantau';
   $('barStatus').classList.toggle('bad', !connected);
 }
 
+function ask(title, body, okLabel) {
+  return new Promise(resolve => {
+    $('dlgT').textContent = title; $('dlgB').textContent = body; $('dlgOk').textContent = okLabel;
+    $('dlg').classList.remove('hidden'); $('dlgOk').focus();
+    const done = v => { $('dlg').classList.add('hidden'); resolve(v); };
+    $('dlgOk').onclick = () => done(true);
+    $('dlgCancel').onclick = () => done(false);
+  });
+}
+
 async function finish() {
-  if (!confirm('Sudah klik "Kirim" (Submit) di formulir?\n\nKlik OK untuk mengakhiri pemantauan.')) return;
+  const ok = await ask('Sudah mengirim jawaban?',
+    'Pastikan kamu sudah klik "Kirim" (Submit) di formulir. Setelah ini pemantauan berhenti.', 'Ya, selesai');
+  if (!ok) return;
   S.finished = true;
   S.timers.forEach(clearInterval);
   await event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
