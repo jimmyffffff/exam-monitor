@@ -63,6 +63,7 @@
   .step .ferr:empty { display: none; }
   .ok { color: var(--jade); font-weight: 700; font-size: 14px; margin-left: 12px; }
   #err { margin-top: 4px; }
+  #ver { margin: 18px 0 0; font-size: 11px; color: var(--muted); text-align: right; }
 
   /* ---------- quiz screen ---------- */
   #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 18px;
@@ -152,6 +153,7 @@
   </li>
   </ol>
   <div id="err" class="err"></div>
+  <p id="ver"></p>
 </section>
 
 <!-- ================= QUIZ SCREEN ================= -->
@@ -199,6 +201,8 @@
   <div class="tick" aria-hidden="true">✓</div>
   <h1>Selesai</h1>
   <p class="sub">Pemantauan sudah berhenti. Terima kasih.</p>
+  <p id="doneSending" class="note hidden"><b>Masih mengirim <span id="doneSendingN"></span> catatan ke pemantau</b>
+    (koneksi sempat terputus). Jangan tutup halaman ini dulu; pesan ini hilang sendiri setelah semuanya terkirim.</p>
   <p class="note"><b>Sebelum meninggalkan PC:</b> keluar dari akun Google supaya mahasiswa berikutnya tidak masuk ke akunmu.</p>
   <button id="btnSignout" type="button">Keluar dari akun Google</button>
 </section>
@@ -226,8 +230,8 @@
    ===================================================================== */
 const CONFIG = {
   // ▼ CHANGE (once, ever): your Apps Script web app URL (Deploy → Web app → the URL ending in /exec)
-  //   This is the ONLY line to edit. Which Form to show is set per quiz in the Sheet
-  //   (Exam monitor → Start new exam), so this page never needs re-uploading.
+  //   This is the ONLY line to edit. Which Form to show is set per quiz on the dashboard
+  //   (＋ New exam), so this page never needs re-uploading.
   ENDPOINT: 'https://script.google.com/macros/s/AKfycbzLV45PZHZcdqDCaw9jCYolKLBfSJb-Nyyhdo3SWMLF2IBUm7FkdHYjqsxS6XsJBvyF/exec',
 
   // --- tuning (fine as is) ---
@@ -237,11 +241,17 @@ const CONFIG = {
   LEAVE_GRACE_MS: 1000,   // focus loss shorter than this is ignored (tab switches count instantly)
   SHOT_WIDTH: 1280,       // screenshot width in pixels (smaller = less Drive space)
   SHOT_QUALITY: 0.55,     // JPEG quality 0–1
+  POST_TIMEOUT_SEC: 45,   // a send that takes longer counts as failed and is tried again
+  MAX_QUEUED_SHOTS: 20,   // screenshots waiting to be resent during an outage (oldest "periodic" ones go first)
 };
 /* ===================================================================== */
 
+// Bump on every change to this page (date + number that day); shown small under the steps, so you can see GitHub
+// Pages serves the new file (it can take a few minutes, and a hard reload, Ctrl+Shift+R).
+const PAGE_VERSION = '2026-11-28.2';
 
 const $ = id => document.getElementById(id);
+$('ver').textContent = 'versi ' + PAGE_VERSION;
 const S = {
   nim: '', name: '', seat: '', sid: uid(),
   formUrl: '', exam: '', open: null,
@@ -298,22 +308,82 @@ function setOpen(open) {
   if (was === false && open && S.started && !S.finished) $('frame').src = formEmbedUrl();
 }
 
+// Sends one item. Resolves to the server's answer, or null when it didn't get through (no internet, timeout,
+// Apps Script busy or erroring: then the server answers { retry: true } or something that isn't JSON).
 function post(obj) {
   // Plain text body → no CORS preflight, which Apps Script can't answer.
   const body = JSON.stringify(Object.assign(base(), obj));
-  return fetch(CONFIG.ENDPOINT, { method: 'POST', body })
+  const ctl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), CONFIG.POST_TIMEOUT_SEC * 1000) : 0;
+  return fetch(CONFIG.ENDPOINT, { method: 'POST', body, signal: ctl ? ctl.signal : undefined })
     .then(r => r.json())
     .then(j => {
       if (j && typeof j.t === 'number') { S.offset = j.t - Date.now(); S.lastOkAt = Date.now(); }
       if (j) setOpen(j.open);
-      return j;
+      return j && !j.retry ? j : null;
     })
-    .catch(() => null);
+    .catch(() => null)
+    .then(j => { clearTimeout(timer); return j; });
 }
 function beacon(obj) {   // fire-and-forget, survives the tab closing
-  try { navigator.sendBeacon(CONFIG.ENDPOINT, new Blob([JSON.stringify(Object.assign(base(), obj))], { type: 'text/plain' })); } catch (e) {}
+  try { return navigator.sendBeacon(CONFIG.ENDPOINT, new Blob([JSON.stringify(Object.assign(base(), obj))], { type: 'text/plain' })); }
+  catch (e) { return false; }
 }
-function event(type, detail) { return post({ kind: 'event', type, detail: detail || '' }); }
+
+/* Events and screenshots are evidence: they go through a queue and are resent until the server has them.
+   Each keeps the time it happened (server clock) and an id, so a resend is logged at the right time and never twice.
+   Events go before screenshots. Heartbeats are not queued: the next one replaces a lost one. */
+const Q = { items: [], busy: false, fails: 0, timer: 0 };
+function serverNow() { return Date.now() + S.offset; }
+function enqueue(obj) {
+  const item = Object.assign({ eid: uid(), at: serverNow() }, obj);
+  Q.items.push(item);
+  const shots = Q.items.filter(x => x.kind === 'shot');
+  if (shots.length > CONFIG.MAX_QUEUED_SHOTS) {          // long outage: drop the least useful screenshot
+    const drop = shots.find(x => x.reason === 'periodic') || shots[0];
+    Q.items.splice(Q.items.indexOf(drop), 1);
+  }
+  const done = new Promise(res => { item.done = res; });
+  flush();
+  return done;
+}
+function flush() {
+  if (Q.busy || !Q.items.length) return;
+  clearTimeout(Q.timer); Q.timer = 0;
+  const item = Q.items.find(x => x.kind !== 'shot') || Q.items[0];
+  Q.busy = true;
+  const send = Object.assign({}, item); delete send.done;
+  post(send).then(j => {
+    Q.busy = false;
+    if (j) {                                             // recorded (or nothing to record): done with it
+      Q.items.splice(Q.items.indexOf(item), 1);
+      Q.fails = 0;
+      item.done(j);
+      flush();
+    } else {                                             // not sent: try again later, a bit slower each time (max 30 s)
+      Q.fails++;
+      Q.timer = setTimeout(flush, Math.min(30, 2 * Q.fails) * 1000);
+    }
+    updateQueueNote();
+  });
+}
+// Waits until the queue is empty, or ms have passed. Resolves true when everything got through.
+function drained(ms) {
+  return new Promise(res => {
+    const t0 = Date.now();
+    (function check() {
+      if (!Q.items.length) return res(true);
+      if (Date.now() - t0 >= ms) return res(false);
+      setTimeout(check, 250);
+    })();
+  });
+}
+function updateQueueNote() {
+  const n = Q.items.length;
+  $('doneSending').classList.toggle('hidden', !n || !S.finished);
+  $('doneSendingN').textContent = n;
+}
+function event(type, detail) { return enqueue({ kind: 'event', type, detail: detail || '' }); }
 
 function trackLive() { return !!(S.track && S.track.readyState === 'live'); }
 function isFs() { return !!document.fullscreenElement; }
@@ -327,7 +397,12 @@ function snapshot() {
     leaves: S.leaves, fsExits: S.fsExits, shareStops: S.shareStops, finished: S.finished,
   };
 }
-function heartbeat() { return post({ kind: 'hb', st: snapshot() }); }
+function heartbeat() {
+  return post({ kind: 'hb', st: snapshot() }).then(j => {
+    if (j && Q.items.length && !Q.busy) { Q.fails = 0; flush(); }   // connection is back: resend now, not after the wait
+    return j;
+  });
+}
 
 /* ---------------- screen sharing + screenshots ---------------- */
 async function shareScreen() {
@@ -380,12 +455,13 @@ async function grabJpegBase64() {
 }
 
 async function shot(reason) {
-  if (S.shotBusy || !trackLive()) return;           // never pile uploads up
+  if (S.shotBusy || !trackLive()) return;
   if (Date.now() - S.lastShotAt < 1500) return;
   S.shotBusy = true; S.lastShotAt = Date.now();
+  const at = serverNow();                           // the moment of the screenshot, not of the upload
   try {
     const img = await grabJpegBase64();
-    if (img) await post({ kind: 'shot', reason, img });
+    if (img) enqueue({ kind: 'shot', reason, img, at });   // uploads one at a time from the queue
   } finally { S.shotBusy = false; }
 }
 
@@ -527,7 +603,8 @@ async function startQuiz() {
 
   event('start', 'screen ' + screen.width + 'x' + screen.height + (fsOk ? '' : ' | fullscreen unavailable'));
   heartbeat();
-  S.lastShotAt = 0; setTimeout(() => shot('start'), 1500);
+  // the 1 s tick would take a "periodic" one first and block this one, so hold it off until then
+  S.lastShotAt = Date.now(); setTimeout(() => { S.lastShotAt = 0; shot('start'); }, 1500);
 
   S.timers.push(setInterval(checkAway, 500));
   S.timers.push(setInterval(heartbeat, CONFIG.HEARTBEAT_SEC * 1000));
@@ -561,7 +638,8 @@ async function finish() {
   if (!ok) return;
   S.finished = true;
   S.timers.forEach(clearInterval);
-  await event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
+  event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
+  await drained(8000);                     // give the queue a moment; it keeps sending after this if needed
   await heartbeat();
   if (S.stream) S.stream.getTracks().forEach(t => t.stop());
   if (isFs()) { try { await document.exitFullscreen(); } catch (e) {} }
@@ -570,6 +648,7 @@ async function finish() {
   $('quiz').classList.add('hidden');
   $('frame').src = 'about:blank';
   $('done').classList.remove('hidden');
+  updateQueueNote();
 }
 
 /* ---------------- wiring ---------------- */
@@ -595,7 +674,12 @@ FIELDS.forEach(([id]) => {
 });
 document.addEventListener('visibilitychange', checkAway);
 document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
-window.addEventListener('pagehide', () => { if (S.started && !S.finished) beacon({ kind: 'event', type: 'closed', detail: '' }); });
+window.addEventListener('pagehide', () => {
+  if (!S.started) return;
+  // Last chance for events still waiting (small enough for a beacon; screenshots aren't).
+  Q.items.filter(x => x.kind !== 'shot').forEach(x => { const o = Object.assign({}, x); delete o.done; beacon(o); });
+  if (!S.finished) beacon({ kind: 'event', type: 'closed', detail: '', eid: uid(), at: serverNow() });
+});
 
 // If the page was closed by accident mid-quiz, pre-fill so the student can restart with the mouse only.
 try {
