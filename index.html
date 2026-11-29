@@ -1,695 +1,1957 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
+<base target="_blank">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kuis</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Exam monitor dashboard, 2026-11-29.3 (first-use fixes: exam page link, no practice mode; the practice quiz lives in
+     tests/practice-backend.js for the tests only): the redesign of HANDOFF "Redesign" → "Flow, second try" (every screen shows or
+     asks ONE thing) in the look "C Sumi" (HANDOFF "The look"; mocks tests/mock/look.html, wall.html, watching.html).
+     Charcoal + tatami lines, Shippori Mincho for the one sentence, Manrope for everything else, colour only for problems
+     (except See everyone, where every card is coloured, the Jade set), a never-stopping ensō while watching. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400&family=Manrope:wght@400;500;600&display=swap">
 <style>
-  /* Same language as the lecturer's dashboard: chalk, slate ink, one ink-blue for actions. */
-  :root {
-    --bar: 44px; --line: 0px;
-    --chalk: #EEF1F4; --paper: #FFFFFF; --ink: #1B2430; --muted: #5B6675; --rule: #D7DDE5; --rule-strong: #B9C2CE;
-    --blue: #2347A8; --blue-soft: #E8EDF9; --jade: #1F8A5B; --jade-soft: #E3F3EB; --red: #C2362F; --red-soft: #FBE8E6;
-    --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: var(--font); font-size: 15px; line-height: 1.5; background: var(--chalk); color: var(--ink); }
-  button, input { font: inherit; color: inherit; }
-  .hidden { display: none !important; }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1c1d1a;--ink:#e8e3d7;--mid:#b4b0a4;--faint:#8e8b81;--line:#34352f;--card:#22231f;--edge:#3a3b35;
+  --ok:#6fb592;--amber:#e3b04b;--red:#e5603f;--purple:#a998c4;--btn2:#665d4a;--btn2-hi:#746a55;--amber-glow:rgba(227,176,75,.4);--red-glow:rgba(229,96,63,.45);
+  --head:'Shippori Mincho',serif;--body:'Manrope',sans-serif}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);overflow:hidden}
+/* tatami: fine horizontal threads, a pair of binding lines every ~460 px, faint paper noise. Lines only, no pictures. */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-image:
+  repeating-linear-gradient(0deg,rgba(255,255,240,.016) 0 1px,transparent 1px 4px),
+  repeating-linear-gradient(90deg,transparent 0 455px,rgba(255,255,240,.035) 455px 456px,transparent 456px 462px,rgba(255,255,240,.035) 462px 463px),
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .28  0 0 0 0 .2  0 0 0 .05 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:inherit}
+a{color:inherit}
+.hidden{display:none!important}
+.num{font-variant-numeric:tabular-nums}
 
-  /* ---------- buttons ---------- */
-  button { font-weight: 700; font-size: 15px; padding: 11px 18px; border-radius: 10px; border: 1px solid var(--blue);
-           background: var(--blue); color: #fff; cursor: pointer; }
-  button:hover { background: #1B3A8F; }
-  button.secondary { background: var(--paper); color: var(--ink); border-color: var(--rule-strong); }
-  button.secondary:hover { border-color: var(--ink); background: var(--paper); }
-  button.locked { background: #C5CCD6; border-color: #C5CCD6; color: #fff; }   /* still clickable: a click shows what's missing */
-  button:disabled { opacity: .6; cursor: default; }
+/* ---------- one screen at a time ---------- */
+.scr{position:fixed;inset:0;z-index:1;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:84px 40px}
+.scr.on{display:flex}
+.scr.top{justify-content:flex-start;padding-top:72px}
+.title{font-family:var(--head);font-weight:400;font-size:38px;letter-spacing:.01em;line-height:1.15;font-variant-numeric:lining-nums proportional-nums;max-width:960px}
+.title.s{font-size:30px}
+.lead{font-size:17.5px;color:var(--mid);margin-top:14px;max-width:640px}
+.over{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-bottom:14px}
+.label{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:500}
+.amber{color:var(--amber)}.red{color:var(--red)}.green{color:var(--ok)}.purple{color:var(--purple)}
+.small{font-size:14.5px;color:var(--faint);letter-spacing:.02em}
+.hint{margin-top:26px;font-size:15.5px;color:var(--mid)}
+.warn{margin-top:18px;font-size:15px;color:var(--amber);max-width:600px}
+.bad{color:var(--red)}
 
-  /* ---------- the exam sheet (setup + done) ---------- */
-  .card { width: min(600px, calc(100% - 28px)); margin: 6vh auto 40px; background: var(--paper); border: 1px solid var(--rule);
-          border-radius: 16px; padding: 30px 34px 28px; }
-  h1 { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; margin: 0 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
-  #closedNote { background: var(--blue-soft); color: var(--ink); border-radius: 10px; padding: 10px 14px; }
-  .err { color: var(--red); font-size: 14px; font-weight: 600; margin: 6px 0 0; min-height: 0; }
-  .err:empty { display: none; }
-  #cfgMsg:empty + #cfgRetry.hidden { display: none; }
+/* corners: quiet text, 40 px in */
+.c{position:absolute;font-size:14.5px;color:var(--faint);letter-spacing:.03em;z-index:2;line-height:1.4}
+.c.tl{top:28px;left:40px}.c.tr{top:28px;right:40px}.c.bl{bottom:28px;left:40px}.c.br{bottom:28px;right:40px}
+.c.bc{bottom:28px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.word{letter-spacing:.2em;text-transform:uppercase;font-size:12.5px}
+/* bigger click targets without moving anything: an invisible area 10 px round small links (at least 40 px tall) */
+.c button:not(.c),.c a:not(.c),.quiet:not(.c),.switch button,.ovbar button,.ovbar a,.lnk:not(.c){position:relative}
+button.c::after,a.c::after,.c button::after,.c a::after,.quiet::after,.switch button::after,.ovbar button::after,.ovbar a::after,#toast button::after,.lnk::after{content:"";position:absolute;inset:-10px -6px}
+button.c:hover,.lnk:hover,button.c:focus-visible{color:var(--ink)}
+.c .home{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.u,.lnk{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.lnk{cursor:pointer;color:var(--mid)}
+.lnk.ink{color:var(--ink)}
 
-  ol.steps { list-style: none; margin: 22px 0 0; padding: 0; counter-reset: step; }
-  .step { position: relative; padding: 4px 0 24px 52px; counter-increment: step; }
-  .step::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%;
-                  display: grid; place-items: center; font-weight: 800; font-size: 15px; background: var(--paper);
-                  border: 2px solid var(--rule-strong); color: var(--muted); }
-  .step::after { content: ''; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--rule); }
-  .step:last-child { padding-bottom: 4px; }
-  .step:last-child::after { display: none; }
-  .step.now::before { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
-  .step.done::before { content: '✓'; background: var(--jade); border-color: var(--jade); color: #fff; }
-  .step.done::after { background: var(--jade); }
-  .step h2 { font-size: 17px; font-weight: 700; margin: 4px 0 6px; }
-  .step p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
-  .step p b { color: var(--ink); }
-  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 5px; }
-  input { width: 100%; padding: 11px 13px; font-size: 16px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--paper); }
-  input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px var(--blue-soft); }
-  input.bad { border-color: var(--red); background: var(--red-soft); }
-  .req { color: var(--red); font-weight: 800; }
-  .step .ferr { color: var(--red); font-size: 13px; font-weight: 600; margin: 5px 0 0; }
-  .step .ferr:empty { display: none; }
-  .ok { color: var(--jade); font-weight: 700; font-size: 14px; margin-left: 12px; }
-  #err { margin-top: 4px; }
-  #ver { margin: 18px 0 0; font-size: 11px; color: var(--muted); text-align: right; }
+/* controls */
+.actions{margin-top:34px;display:flex;gap:26px;align-items:center;justify-content:center}
+.btn{font:500 16px var(--body);letter-spacing:.05em;background:var(--ink);color:var(--bg);padding:13px 34px;min-height:48px;border-radius:2px;border:1px solid var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{background:#f6f2e8}
+.btn:focus{outline:none}.btn:focus-visible{outline:1px solid var(--mid);outline-offset:4px}
+.btn.out-red{background:transparent;color:var(--red);border-color:var(--red)}
+.btn.out-red:hover{background:rgba(229,96,63,.08)}
+.btn.red{background:var(--red);border-color:var(--red);color:#1c1d1a}
+/* secondary actions: real buttons with an outline (Back, Later, Not this one, See everyone, Match to a student…) */
+.quiet,.c.bc.u,.hint .lnk,.more .lnk{display:inline-block;font:500 16px var(--body);letter-spacing:.03em;color:var(--ink);text-decoration:none;
+  border:1px solid #5b5c55;border-radius:3px;padding:11px 26px;min-height:46px;background:rgba(255,255,240,.02);cursor:pointer}
+.quiet:hover,.c.bc.u:hover,.hint .lnk:hover,.more .lnk:hover{border-color:var(--mid);color:#fff;background:rgba(255,255,240,.06)}
+.more .lnk{font-size:14.5px;padding:8px 18px;min-height:40px}
+/* corner actions (Home, Find a student, Help, Back…): small warm-taupe buttons, easy to spot (Jimmy 2026-11-29) */
+button.c:not(.bc){border:1px solid var(--btn2);border-radius:3px;padding:9px 14px;min-height:40px;color:#f4efe3;background:var(--btn2);text-decoration:none;font-weight:500}
+button.c:not(.bc):hover,button.c:not(.bc):focus-visible{background:var(--btn2-hi);border-color:var(--btn2-hi);color:#fff}
+button.c:not(.bc) .home{border-left-color:rgba(244,239,227,.3)}
+button.c.tl,button.c.bl{margin-left:-14px}button.c.tr,button.c.br{margin-right:-14px}
+button.c.tl,button.c.tr{margin-top:-9px}button.c.bl,button.c.br{margin-bottom:-9px}
+.c.bc.u{bottom:22px;width:auto;white-space:nowrap}
+.c .home{text-decoration:none}
+.btn:disabled{opacity:.4;cursor:default}
+.quiet{font-size:16px;color:var(--mid);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px}
+.quiet:hover{color:var(--ink)}
+.field{width:560px;max-width:100%;margin-top:34px;padding:10px 2px;border:0;border-bottom:1px solid var(--ink);background:transparent;color:var(--ink);font:400 18px var(--body);outline:none;border-radius:0}
+.field::placeholder{color:var(--faint)}
+textarea.field{resize:none;height:110px;line-height:1.5;border:0;border-bottom:1px solid var(--ink)}
+.msg{margin-top:16px;font-size:15px;color:var(--amber);width:560px;max-width:100%;text-align:left;white-space:pre-line;min-height:20px}
+.msg.calm{color:var(--mid)}
+.msg:empty{margin:0;min-height:0}
 
-  /* ---------- quiz screen ---------- */
-  #bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 18px;
-         padding: 0 10px 0 16px; background: var(--ink); color: #fff; font-size: 14px; z-index: 5; }
-  #bar .id { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #bar .muted { color: #8EE0B6; font-size: 13px; font-weight: 600; white-space: nowrap; }
-  #bar .muted.bad { color: #FFA19B; }
-  #bar .spacer { flex: 1; }
-  #bar button { padding: 6px 14px; font-size: 13px; border-radius: 8px; background: transparent; border-color: #4A5667; color: #fff; }
-  #bar button:hover { border-color: #fff; }
-  #bar #btnFinish { background: #fff; color: var(--ink); border-color: #fff; }
-  #frame { position: fixed; top: calc(var(--bar) + var(--line)); left: 0; right: 0; bottom: 0;
-           width: 100%; height: calc(100% - var(--bar) - var(--line)); border: 0; background: #fff; }
+/* loading: one hairline where the sentence will be, a soft light sweeping along it */
+.loadline{width:240px;height:1px;background:var(--line);position:relative;overflow:hidden}
+.loadline::after{content:"";position:absolute;top:0;bottom:0;width:90px;left:60px;background:linear-gradient(90deg,transparent,var(--mid),transparent);animation:sweep 2.4s ease-in-out infinite}
+@keyframes sweep{from{left:-90px}to{left:240px}}
 
-  /* ---------- "go back" screen ---------- */
-  #overlay { position: fixed; inset: 0; background: var(--red); color: #fff; display: flex; flex-direction: column;
-             align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 24px; }
-  #overlay h2 { font-size: 34px; line-height: 1.15; font-weight: 800; margin: 0 0 12px; }
-  #overlay p { font-size: 17px; margin: 0 0 26px; max-width: 560px; }
-  #overlay #ovBtn { font-size: 18px; padding: 14px 28px; background: #fff; color: var(--red); border-color: #fff; }
-  #overlay button.ovLink { margin-top: 26px; font-size: 15px; font-weight: 600; padding: 8px 12px; background: transparent;
-                           border-color: transparent; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+/* the ensō: never stops. Constant spin; the stroke grows to a full circle, then its tail chases the head until it has gone,
+   a short empty beat, round again (10 s). */
+.enso{width:150px;height:150px;margin-bottom:34px;overflow:visible}
+.enso .spin{transform-origin:60px 60px;animation:spin 10s linear infinite}
+.enso .stroke{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-dasharray:283 300;stroke-dashoffset:283;animation:draw 10s ease-in-out infinite;filter:url(#brush)}
+.enso .thin{stroke-width:2;opacity:.35}.enso .main{stroke-width:6.5;opacity:.8}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes draw{0%{stroke-dashoffset:283}45%{stroke-dashoffset:0}90%{stroke-dashoffset:-292}100%{stroke-dashoffset:-292}}
 
-  /* ---------- dialogs: help + finish ---------- */
-  #help, #dlg { position: fixed; inset: 0; z-index: 11; background: rgba(27,36,48,.5); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #dlg { z-index: 12; }
-  .helpCard, #dlg .box { background: var(--paper); border-radius: 16px; padding: 24px 26px; width: min(600px, 100%); }
-  #dlg .box { width: min(440px, 100%); }
-  #help h2, #dlg h2 { margin: 0 0 12px; font-size: 21px; font-weight: 800; }
-  #help ol { margin: 0 0 14px; padding-left: 22px; }
-  #help li { margin: 4px 0; }
-  #help p { margin: 0 0 12px; }
-  #help .helpNote, #dlg p { color: var(--muted); font-size: 14px; }
-  #help .helpBtns, #dlg .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  #dlg .acts { justify-content: flex-end; margin-top: 20px; }
+/* 4b: someone needs you (a carousel when several) */
+#calm,#alerts{width:100%;display:flex;flex-direction:column;align-items:center}
+.deck{position:relative;width:720px;max-width:100%;padding-bottom:0}
+.deck.many{padding-bottom:26px}
+.alert{display:flex;gap:28px;text-align:left;background:var(--card);border:1px solid var(--line);border-left:2px solid var(--amber);
+  padding:26px 28px 26px 30px;position:relative;z-index:3;transition:opacity .5s}
+.alert.r{border-left-color:var(--red)}
+.alert.in{animation:cardIn .6s ease-out}
+.alert.out{opacity:0}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.alert .who{flex:1;min-width:0}
+.alert .name{font-family:var(--head);font-size:26.6px;margin:10px 0 4px;line-height:1.2;font-variant-numeric:lining-nums}
+.alert .what{font-size:16.5px;color:var(--mid);margin-top:10px}
+.alert .pic{width:250px;height:141px;flex:none;border:1px solid var(--edge);background:#2a2a26;overflow:hidden;cursor:zoom-in}
+.alert .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.alert.r .pic img{opacity:.35}
+.peek{position:absolute;left:50%;height:40px;background:var(--card);border:1px solid var(--line);transform:translateX(-50%);border-left:2px solid var(--amber)}
+.peek.r{border-left-color:var(--red)}
+.peek.p1{width:96%;bottom:13px;z-index:2}.peek.p2{width:92%;bottom:0;z-index:1;opacity:.7}
+.carousel{display:flex;align-items:center;gap:14px;margin-top:22px;font-size:15px;color:var(--mid)}
+.carousel .arr{font-family:var(--head);font-size:34px;color:var(--mid);line-height:1;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.carousel .arr:hover{color:var(--ink)}
+.carousel .dots{display:flex;gap:10px}
+.carousel .dots i{width:10px;height:10px;border-radius:50%;opacity:.45;display:block;background:var(--amber)}
+.carousel .dots i.r{background:var(--red)}
+.carousel .dots i.on{opacity:1;transform:scale(1.25)}
+.carousel .cnt{letter-spacing:.05em}
 
-  /* ---------- done ---------- */
-  #done { text-align: center; }
-  #done .tick { width: 64px; height: 64px; margin: 4px auto 14px; border-radius: 50%; background: var(--jade); color: #fff;
-                display: grid; place-items: center; font-size: 34px; font-weight: 800; }
-  #done .note { background: var(--blue-soft); border-radius: 10px; padding: 12px 14px; margin: 18px 0; text-align: left; font-size: 14px; }
+/* 4c / 4d: see everyone, by PC number as the room is laid out. Every card coloured here (the Jade set). */
+.switch{font-size:15px;color:var(--faint);letter-spacing:.06em}
+.switch button:hover{color:var(--ink)}
+.switch .on{font-weight:500;color:var(--ink);text-decoration:underline;text-decoration-color:var(--mid);text-underline-offset:5px}
+/* the room can be taller than the window (40 PCs, 1180 px and smaller): scroll, and the line under it follows the grid */
+#s-room{overflow-y:auto;padding-bottom:28px}
+#s-room #rBottom{position:static;transform:none;margin-top:22px;white-space:normal;width:auto}
+.seats{display:grid;grid-template-columns:repeat(8,140px);gap:10px;margin-top:26px;text-align:left}
+.seat{height:58px;border:1px solid var(--line);padding:8px 11px;background:var(--card);border-radius:1px;position:relative;overflow:hidden}
+.seat .p{font-size:11px;color:var(--faint);letter-spacing:.08em;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.seat .p b{font-weight:600;letter-spacing:.1em;overflow:hidden;text-overflow:ellipsis}
+.seat .s{font-size:13.5px;color:var(--ink);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat:not(.empty)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ok)}
+.seat.done::after{opacity:.6}.seat.done .s{color:var(--faint)}.seat.done .p b{color:var(--ok);font-weight:400;letter-spacing:.04em}
+.seat.away::after,.seat.check::after{background:var(--amber)}.seat.dark::after,.seat.serious::after{background:var(--red)}
+.seat.away{border:2px solid var(--amber);box-shadow:0 0 14px rgba(227,176,75,.35)}.seat.away .p b,.seat.check .p b{color:var(--amber)}
+.seat.dark{border:2px solid var(--red);box-shadow:0 0 14px rgba(229,96,63,.4)}.seat.dark .p b,.seat.serious .p b{color:var(--red)}
+.seat.check{border-color:var(--amber)}.seat.serious{border-color:var(--red)}
+.seat.empty{background:transparent;border-style:dashed}
+.seat.ready::after{opacity:.35}
+.seat[data-nim]{cursor:pointer}
+.wall{display:grid;grid-template-columns:repeat(8,150px);gap:12px;margin-top:22px;text-align:left}
+.t{width:150px}
+.t .scr2{width:150px;height:84px;position:relative;overflow:hidden;border:1px solid var(--edge);background:#d9d6cd}
+.t .layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .7s ease;opacity:1}
+.t .layer.old{opacity:0}
+.t .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ok);z-index:2}
+.t.check .bar,.t.away .bar{background:var(--amber)}.t.serious .bar,.t.dark .bar{background:var(--red)}
+.t.check .scr2{border-color:var(--amber)}.t.serious .scr2{border-color:var(--red)}
+.t.away .scr2{border:2px solid var(--amber);box-shadow:0 0 14px var(--amber-glow)}
+.t.dark .scr2{border:2px solid var(--red);box-shadow:0 0 14px var(--red-glow)}
+.t.dark .scr2,.t.done .scr2,.t.noshot .scr2{background:#2a2a26}
+.t.dark .layer:not(.old){opacity:.25}.t.done .layer:not(.old){opacity:.35}.t.done .bar{opacity:.6}
+.t.empty .scr2{background:transparent;border-style:dashed}
+.t .meta{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:5px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.t .meta .n{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.t .meta .n i{font-style:normal;color:var(--faint);margin-right:5px}
+.t .meta .age{color:var(--faint);white-space:nowrap}
+.t.ok .age::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
+.t:not(.ok) .age{font-weight:600;letter-spacing:.08em;font-size:10.5px}
+.t.away .age,.t.check .age{color:var(--amber)}.t.serious .age,.t.dark .age{color:var(--red)}.t.done .age{color:var(--ok);font-weight:400;letter-spacing:0;font-size:11.5px}
+.t.done .n{color:var(--faint)}.t.fresh .age{color:var(--mid)}
+.t:not(.empty){cursor:pointer}.t:not(.empty):hover .scr2{outline:1px solid var(--mid);outline-offset:2px}
 
-  @media (max-width: 560px) { .card { padding: 24px 20px; } .step { padding-left: 46px; } h1 { font-size: 22px; } }
+/* 4e: one student, live */
+#s-one{flex-direction:row;gap:40px}
+.arrow{font-family:var(--head);font-size:52px;color:var(--faint);width:48px;text-align:center;line-height:1.1}
+.arrow:hover{color:var(--ink)}
+.arrow small{display:block;font-family:var(--body);font-size:13px;letter-spacing:.08em;margin-top:2px}
+.big{width:736px;height:414px;position:relative;overflow:hidden;background:#2a2a26;border:1px solid var(--edge);cursor:zoom-in}
+.big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .7s}
+.big img.old{opacity:0}
+.big .bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--ok);z-index:2}
+.one-away .big{border:2px solid var(--amber);box-shadow:0 0 18px var(--amber-glow)}.one-away .big .bar,.one-check .big .bar{background:var(--amber)}
+.one-dark .big{border:2px solid var(--red);box-shadow:0 0 18px var(--red-glow)}.one-dark .big .bar,.one-serious .big .bar{background:var(--red)}
+.one-check .big{border-color:var(--amber)}.one-serious .big{border-color:var(--red)}
+.one-dark .big img:not(.old),.one-done .big img:not(.old){opacity:.3}
+.under{display:flex;justify-content:space-between;margin-top:8px;font-size:14px;color:var(--faint);font-variant-numeric:tabular-nums}
+.info{width:330px;text-align:left}
+.info .st{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--ok)}
+.one-away .info .st,.one-check .info .st{color:var(--amber)}.one-dark .info .st,.one-serious .info .st{color:var(--red)}
+.info .nm{font-family:var(--head);font-size:30px;line-height:1.2;margin:10px 0 4px;font-variant-numeric:lining-nums}
+.info .id{font-size:15px;color:var(--faint);letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.info .h{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:30px 0 10px}
+.ev{display:flex;gap:14px;font-size:15.5px;padding:8px 0;border-top:1px solid var(--line);color:var(--mid);text-align:left}
+.ev:last-child{border-bottom:1px solid var(--line)}
+.ev b{font-weight:400;color:var(--faint);width:72px;flex:none;font-variant-numeric:tabular-nums}
+.ev.a{color:var(--amber)}.ev.r{color:var(--red)}.ev.g{color:var(--ok)}
+.info .more{margin-top:14px;font-size:15px}
+
+/* 7: one student after the quiz */
+.idline{font-size:15px;color:var(--faint);margin-top:8px;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.sentence{font-size:19.5px;color:var(--ink);margin-top:20px;max-width:680px}
+.shots{display:flex;gap:22px;justify-content:center;margin-top:30px;min-height:166px}
+.shot{width:220px;text-align:left}
+.pic{width:220px;height:124px;background:#2a2a26;border:1px solid var(--edge);overflow:hidden;border-radius:1px;cursor:zoom-in;display:block}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic.wait{cursor:default;position:relative}
+.pic.wait::after{content:"";position:absolute;top:50%;left:0;width:60px;height:1px;background:linear-gradient(90deg,transparent,var(--mid),transparent);animation:sweep2 2.4s ease-in-out infinite}
+@keyframes sweep2{from{left:-60px}to{left:220px}}
+.cap{margin-top:9px;font-size:14px;color:var(--faint);letter-spacing:.03em}
+.cap b{font-weight:500;color:var(--mid)}
+.decided{margin-top:18px;font-size:15px;color:var(--mid);max-width:620px}
+.decided .stamp{display:inline-block;border:1px solid var(--ok);color:var(--ok);font-size:12px;letter-spacing:.14em;padding:2px 8px;margin-right:8px;text-transform:uppercase}
+.decided .stamp.r{border-color:var(--red);color:var(--red)}
+.decided .stamp.fresh{animation:stamp .15s ease-out}
+@keyframes stamp{from{transform:scale(1.1)}to{transform:none}}
+
+/* 3: the exam page address, big */
+.examurl{font:500 30px var(--body);letter-spacing:.01em;color:var(--ink);word-break:break-all;max-width:900px}
+.examurl.none{font-size:17px;color:var(--amber)}
+/* 7: ‹ 2 of 6 › in the bottom middle */
+.stnav{display:flex;align-items:center;justify-content:center;gap:16px;bottom:22px}
+.stnav button.c{position:relative;margin:0;font-size:24px;line-height:1;padding:8px 18px;min-height:44px}
+.stnav button.c:disabled{opacity:.35;cursor:default}
+.stnav span{font-size:17px;color:var(--mid)}
+.okline{margin-top:14px;min-height:44px}
+.gap{margin-top:22px}
+.lead b.ink{color:var(--ink);font-weight:500}
+
+/* 8 / 9 / 10 */
+.rule{width:44px;height:1px;background:var(--line);margin:26px auto 0}
+.tally{margin-top:18px;font-size:17px;color:var(--mid);letter-spacing:.04em}
+.tally .r{color:var(--red)}
+.progress{width:320px;height:1px;background:var(--line);margin:30px auto 0;position:relative}
+.progress i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);width:0;transition:width .6s}
+.list{width:640px;max-width:100%;text-align:left;margin-top:30px;max-height:calc(100vh - 260px);overflow:auto}
+.list .r{display:flex;align-items:baseline;gap:18px;padding:14px 0;border-top:1px solid var(--line)}
+.list .r:last-child{border-bottom:1px solid var(--line)}
+.list .r[data-go]{cursor:pointer}.list .r[data-go]:hover .n{color:#fff}
+.list .n{font-family:var(--head);font-size:21px;flex:1;font-variant-numeric:lining-nums;min-width:0}
+.list .n small{font-family:var(--body);font-size:14px;color:var(--faint);margin-left:10px;letter-spacing:.04em}
+.list .d{font-size:14.5px;color:var(--faint);width:96px;font-variant-numeric:tabular-nums}
+.list .a{font-size:15px;color:var(--mid);width:150px;text-align:right}
+.list .a.ink{color:var(--ink)}
+.list .empty{color:var(--faint);font-size:16px;padding:16px 0}
+
+/* rare cases + small things on top of every screen */
+#soundline{position:fixed;top:28px;left:0;right:0;text-align:center;font-size:15px;color:var(--amber);letter-spacing:.03em;z-index:15;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);max-width:560px;background:var(--card);border:1px solid var(--line);
+  border-left:2px solid var(--amber);padding:12px 40px 12px 16px;font-size:15px;color:var(--mid);z-index:60;text-align:left}
+#toast b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+#toast button{position:absolute;top:8px;right:12px;color:var(--faint)}
+#toast.ok{border-left-color:var(--ok)}
+
+/* overlays: full timeline, big screenshot, report preview, help */
+.ov{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+.ov::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-linear-gradient(0deg,rgba(255,255,240,.016) 0 1px,transparent 1px 4px)}
+.ov > *{position:relative}
+.ovbar{display:flex;align-items:baseline;gap:18px;padding:24px 40px 18px;border-bottom:1px solid var(--line)}
+.ovbar .t1{font-family:var(--head);font-size:24px;font-variant-numeric:lining-nums}
+.ovbar .t2{font-size:15px;color:var(--faint);letter-spacing:.05em}
+.ovbar .sp{flex:1}
+.ovbar button,.ovbar a{font-size:14.5px;color:var(--faint);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.ovbar button:hover,.ovbar a:hover{color:var(--ink)}
+.ovbody{flex:1;overflow:auto;padding:24px 40px 60px}
+.tline{max-width:980px;margin:0 auto}
+.tline .ev b{width:74px}
+.tline .grp{display:flex;flex-wrap:wrap;gap:12px;padding:10px 0 14px 88px;border-top:1px solid var(--line)}
+.tline .grp .shot{width:200px}
+.tline .grp .pic{width:200px;height:113px}
+#lb{z-index:50;background:rgba(14,14,12,.96)}
+#lb .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:10px 40px 30px;min-height:0}
+#lb img{max-width:100%;max-height:100%;border:1px solid var(--edge);background:#2a2a26}
+#rep iframe{flex:1;border:0;background:#f4f4f2}
+#help .ovbody{padding-top:10px}
+.hb{max-width:780px;margin:0 auto;text-align:left}
+.hb h2{font-family:var(--head);font-weight:400;font-size:26px;margin:34px 0 10px}
+.hb h3{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:500;margin:22px 0 8px}
+.hb p,.hb li{color:var(--mid);font-size:16px;margin:6px 0}
+.hb ol{padding-left:20px}
+.hb b{color:var(--ink);font-weight:500}
+.hb code{font-size:14.5px;color:var(--ink)}
+.hb details{border-top:1px solid var(--line);padding:10px 0}
+.hb details:last-of-type{border-bottom:1px solid var(--line)}
+.hb summary{cursor:pointer;color:var(--ink);font-size:16px;list-style:none}
+.hb summary::before{content:"+";color:var(--faint);display:inline-block;width:18px}
+.hb details[open] summary::before{content:"–"}
+.hb .key{display:grid;grid-template-columns:200px 1fr;gap:6px 18px;align-items:baseline}
+.hb pre{white-space:pre-wrap;font:15.5px/1.6 var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);padding:14px 16px;margin:10px 0}
+.hb .row{display:flex;gap:18px;align-items:center;margin-top:12px}
+.shotmock{margin:12px 0 6px;border:1px solid var(--line);background:#f1f3f4;color:#3c4043;font-size:12px;width:460px;max-width:100%;border-radius:2px;overflow:hidden}
+.shotmock .bw{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#dee1e6}
+.shotmock .dots i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c4c7cc;margin-right:3px}
+.shotmock .addr{flex:1;background:#fff;border-radius:12px;padding:3px 10px;outline:2px solid #e5603f;outline-offset:1px}
+.shotmock .addr b{color:#b42318}
+.shotmock .copyhint{padding:3px 10px;color:#b42318;font-weight:600;background:#fff}
+.shotmock .fbar{display:flex;justify-content:space-between;padding:8px 10px;background:#fff;border-top:1px solid #ddd}
+.shotmock .ftabs span,.shotmock .ftabs u{margin-left:10px}
+.shotmock .fbody{height:40px;background:#f0ebf8}
+
+/* smaller windows and phones */
+@media (max-width:1180px){.seats{grid-template-columns:repeat(6,140px)}.wall{grid-template-columns:repeat(6,150px)}.big{width:560px;height:315px}}
+@media (max-width:900px){
+  .seats{grid-template-columns:repeat(4,1fr);width:100%}.wall{grid-template-columns:repeat(4,1fr);width:100%}.t,.t .scr2{width:100%}
+  #s-one{flex-direction:column;gap:16px;justify-content:flex-start;padding-top:72px;overflow:auto}#s-one > div{width:100%}.big{width:100%;height:auto;aspect-ratio:16/9}.info{width:100%}
+  .under{gap:12px}.keys{display:none}
+  .arrow{display:none}.alert{flex-direction:column}.alert .pic{width:100%;height:auto;aspect-ratio:16/9}
+}
+@media (max-width:600px){
+  .scr{padding:76px 20px}.title{font-size:28px}.title.s{font-size:24px}.c.tl,.c.bl{left:20px}.c.tr,.c.br{right:20px}
+  .c.bc{white-space:normal;width:90%;text-align:center;bottom:70px}.shots{flex-wrap:wrap}.seats,.wall{grid-template-columns:repeat(2,1fr)}
+  .ovbar,.ovbody{padding-left:20px;padding-right:20px}.hb .key{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .enso .stroke{stroke-dashoffset:30}
+}
 </style>
 </head>
-<body>
+<body data-key="<?= key ?>">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="brush"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></svg>
 
-<!-- ================= SETUP SCREEN ================= -->
-<section id="setup" class="card">
-  <h1 id="examTitle">Kuis</h1>
-  <p class="err"><span id="cfgMsg"></span> <button id="cfgRetry" class="secondary hidden" type="button">Coba lagi</button></p>
-  <p id="closedNote" class="sub hidden"><b>Kuis belum dibuka.</b> Tetap selesaikan langkah 1–4; soal muncul otomatis saat dosen membukanya.</p>
-  <p class="sub">Selama kuis, halaman ini mencatat kapan kamu keluar dari kuis dan mengambil tangkapan layar
-    seluruh layar secara berkala dan setiap kali kamu keluar. Dosen melihatnya secara langsung.</p>
+<div id="soundline" class="hidden">Click anywhere to turn sound on</div>
 
-  <ol class="steps">
-  <li class="step" id="st1">
-    <h2>Masuk ke akun Google</h2>
-    <p>Masuk dengan akun Google yang dipakai untuk kuis (kalau sudah masuk, lewati). Setelah itu kembali ke tab ini.</p>
-    <button class="secondary" id="btnSignin" type="button">Buka halaman masuk Google</button>
-  </li>
+<!-- Loading -->
+<section class="scr on" id="s-load"><span class="c tl word">Exam monitor</span><div class="loadline"></div></section>
 
-  <li class="step" id="st2">
-    <h2>Isi data</h2>
-    <label for="nim">NIM <span class="req">*</span></label>
-    <input id="nim" autocomplete="off" inputmode="numeric" placeholder="contoh: 2201234567">
-    <div class="ferr" id="nimErr"></div>
-    <label for="sname">Nama lengkap <span class="req">*</span></label>
-    <input id="sname" autocomplete="off" placeholder="contoh: Budi Santoso">
-    <div class="ferr" id="snameErr"></div>
-    <label for="seat">Nomor PC / kursi (lihat label di PC) <span class="req">*</span></label>
-    <input id="seat" autocomplete="off" placeholder="contoh: 07">
-    <div class="ferr" id="seatErr"></div>
-  </li>
-
-  <li class="step" id="st3">
-    <h2>Bagikan layar</h2>
-    <p>Pilih <b>Seluruh layar</b> (Entire screen), klik gambar layarnya, lalu klik <b>Bagikan</b> (Share).</p>
-    <button id="btnShare" type="button" class="locked">Bagikan layar</button>
-    <span id="shareOk" class="ok hidden">Layar dibagikan</span>
-  </li>
-
-  <li class="step" id="st4">
-    <h2>Mulai kuis</h2>
-    <p>Kuis terbuka dalam layar penuh. Setelah itu, cabut keyboard sesuai arahan dosen.</p>
-    <button id="btnStart" type="button" class="locked">Mulai kuis</button>
-  </li>
-  </ol>
-  <div id="err" class="err"></div>
-  <p id="ver"></p>
+<!-- 1 Home -->
+<section class="scr" id="s-home">
+  <span class="c tl word">Exam monitor</span>
+  <div class="title">Paste the form's edit link</div>
+  <input id="link" class="field" placeholder="docs.google.com/forms/d/…/edit" autocomplete="off" spellcheck="false" aria-label="The form's edit link">
+  <div id="linkMsg" class="msg"></div>
+  <div id="homeLine" class="hint"></div>
+  <button class="c bl" id="toEarlier">Earlier quizzes</button>
+  <button class="c br" data-help>Help</button>
 </section>
 
-<!-- ================= QUIZ SCREEN ================= -->
-<section id="quiz" class="hidden">
-  <div id="bar">
-    <span class="id" id="barId"></span>
-    <span class="muted" id="barStatus">Dipantau</span>
-    <span class="spacer"></span>
-    <button id="btnHelp" type="button">Soal tidak muncul?</button>
-    <button id="btnFinish" type="button">Selesai</button>
+<!-- 2 Is this the right quiz? -->
+<section class="scr" id="s-confirm">
+  <span class="c tl word">Exam monitor</span>
+  <div class="over">This form</div>
+  <div class="title" id="cfTitle"></div>
+  <div class="lead" id="cfHow"></div>
+  <div id="cfWarn"></div>
+  <div class="actions" id="cfActs"><button class="btn" id="cfGo">Start watching</button></div>
+  <div id="cfMsg" class="warn hidden"></div>
+  <button class="c bc u" id="cfBack">Not this one</button>
+</section>
+
+<!-- 3 Waiting for the room -->
+<section class="scr" id="s-wait">
+  <button class="c tl" data-quizname title="Home: start another quiz"></button>
+  <div class="title num" id="wTitle"></div>
+  <div class="over" style="margin:36px 0 10px">The exam page</div>
+  <div class="examurl num" id="wUrl"></div>
+  <div class="actions" style="margin-top:18px" id="wCopyRow"><button class="quiet" id="wCopy">Copy link</button></div>
+  <div class="lead" style="margin-top:30px">Students open it and press <i>Start quiz</i>; they can do that already.<br>When everyone is in, open the form in Google Forms: the questions appear by themselves.</div>
+  <button class="c bl" data-cancel>Wrong form?</button>
+  <button class="c br" id="wSee">See everyone</button>
+</section>
+
+<!-- 4 Live: calm, or someone needs you -->
+<section class="scr" id="s-live">
+  <button class="c tl" data-quizname title="Home: start another quiz"></button>
+  <button class="c tr" data-find>Find a student</button>
+  <div id="calm">
+    <svg class="enso" viewBox="0 0 120 120" aria-hidden="true"><g class="spin"><g transform="rotate(-90 60 60)"><circle class="stroke thin" cx="60" cy="60" r="44.5"/><circle class="stroke main" cx="60" cy="60" r="45"/></g></g></svg>
+    <div class="title num" id="lTitle"></div>
+    <div class="lead num" id="lLead"></div>
+    <div class="hint"><button class="lnk" id="lSee">See everyone</button></div>
   </div>
-  <iframe id="frame" title="Kuis"></iframe>
+  <div id="alerts" class="hidden">
+    <div class="deck" id="deck"></div>
+    <div class="carousel num hidden" id="car"><button class="arr" id="carPrev" aria-label="Previous">‹</button><span class="dots" id="carDots"></span><span class="cnt" id="carCnt"></span><button class="arr" id="carNext" aria-label="Next">›</button></div>
+    <div class="hint num" id="aOthers" style="color:var(--faint)"></div>
+    <div class="hint" style="margin-top:10px"><button class="lnk" id="aSee">See everyone</button></div>
+  </div>
+  <span class="c bc num" id="lBottom"></span>
+  <button class="c bl" data-help>Help</button>
+  <button class="c br" data-cancel>Wrong form?</button>
 </section>
 
-<div id="help" class="hidden">
-  <div class="helpCard">
-    <h2>Soal tidak muncul?</h2>
-    <p><b>Tertulis “Tidak dapat mengakses Akun Google Anda” / cookie:</b></p>
+<!-- 4c / 4d See everyone (Screens · Names); 3's "See who" uses the same seats -->
+<section class="scr top" id="s-room">
+  <button class="c tl u" id="rBack">← Back to watching</button>
+  <button class="c tr" data-find>Find a student</button>
+  <div class="switch" id="rSwitch"><button data-mode="screens">Screens</button> · <button data-mode="names">Names</button></div>
+  <div class="wall" id="wall"></div>
+  <div class="seats" id="seats"></div>
+  <span class="c bc" id="rBottom"></span>
+</section>
+
+<!-- 4e One student, live -->
+<section class="scr" id="s-one">
+  <button class="c tl u" id="oBack">← Everyone</button>
+  <button class="c tr" data-find>Find a student</button>
+  <button class="arrow" id="oPrev" aria-label="Previous PC">‹<small id="oPrevPc"></small></button>
+  <div>
+    <div class="big" id="oBig"><span class="bar"></span></div>
+    <div class="under"><span id="oAge"></span><span>Click the screen for full size</span></div>
+  </div>
+  <div class="info">
+    <div class="st" id="oSt"></div>
+    <div class="nm" id="oNm"></div>
+    <div class="id" id="oId"></div>
+    <div class="h">So far</div>
+    <div id="oEv"></div>
+    <div class="more"><button class="lnk" id="oFull">Full timeline</button></div>
+  </div>
+  <button class="arrow" id="oNext" aria-label="Next PC">›<small id="oNextPc"></small></button>
+  <span class="c bc keys">‹ › or the arrow keys: next PC · Esc: back to everyone</span>
+</section>
+
+<!-- Find a student -->
+<section class="scr top" id="s-find">
+  <button class="c tl u" id="fBack">← Back</button>
+  <div class="title s" style="margin-top:60px">Find a student</div>
+  <input id="fText" class="field" placeholder="NIM or name" autocomplete="off" spellcheck="false" aria-label="NIM or name">
+  <div class="list" id="fList"></div>
+</section>
+
+<!-- Wrong quiz? (3 and 4, until the first answer) -->
+<section class="scr" id="s-cancel">
+  <span class="c tl" data-quizname></span>
+  <div class="title" id="xTitle"></div>
+  <div class="lead">It will be removed as if it never ran.</div>
+  <div class="actions"><button class="btn" id="xKeep">Keep watching</button><button class="btn out-red" id="xGo">Cancel the quiz</button></div>
+  <div id="xMsg" class="warn hidden"></div>
+</section>
+
+<!-- 5 The form is closed (grace) -->
+<section class="scr" id="s-closing">
+  <span class="c tl" data-quizname></span>
+  <div class="title">The form is closed</div>
+  <div class="lead num" id="gLead"></div>
+</section>
+
+<!-- 6 Quiz is over -->
+<section class="scr" id="s-over">
+  <span class="c tl" data-quizname></span>
+  <div class="over">Quiz is over</div>
+  <div class="title num" id="vTitle"></div>
+  <div class="lead">For each one: <b class="ink">OK</b> or <b class="ink">Disqualify</b>.
+    <div class="gap">Your decisions only go in a report you can print.<br>The form and its grades are yours to decide.</div></div>
+  <div class="actions"><button class="btn" id="vLook">Look now</button></div>
+  <button class="c bc u" id="vLater">Later</button>
+  <button class="c br" data-help>Help</button>
+</section>
+
+<!-- 7 One student (7b Disqualify…, 7c answer from outside, This is…, a note) -->
+<section class="scr" id="s-student">
+  <button class="c tr" id="stX" title="Your decisions are kept">Stop for now</button>
+  <div id="stBody" style="display:flex;flex-direction:column;align-items:center"></div>
+  <button class="c bl" id="stFull">Full timeline</button>
+  <div class="c bc stnav num" id="stNav"><button class="c" id="stPrev" aria-label="Previous student" title="Previous student">‹</button><span id="stPos"></span><button class="c" id="stNext" aria-label="Next student (skip)" title="Next student (skip for now)">›</button></div>
+  <button class="c br" id="stNote">Add a note</button>
+</section>
+
+<!-- 8 All decided -->
+<section class="scr" id="s-decided">
+  <span class="c tl" data-quizname></span>
+  <div id="dBody" style="display:flex;flex-direction:column;align-items:center"></div>
+  <button class="c bl" id="dChange">Change a decision</button>
+  <button class="c br" id="dPreview">Look at the report first</button>
+  <button class="c tr" data-help>Help</button>
+</section>
+
+<!-- Saving the report (after Finish) -->
+<section class="scr" id="s-saving">
+  <span class="c tl" data-quizname></span>
+  <div id="svLabel" class="label red hidden" style="margin-bottom:16px">Not finished</div>
+  <div class="title" id="svTitle">Saving the report</div>
+  <div class="lead num" id="svLead"></div>
+  <div class="progress" id="svBar"><i></i></div>
+  <div class="actions hidden" id="svActs"><button class="btn" id="svRetry">Try again</button><button class="quiet" id="svBack">Back</button></div>
+</section>
+
+<!-- 9 Done -->
+<section class="scr" id="s-done">
+  <span class="c tl word">Exam monitor</span>
+  <div class="title" id="doTitle"></div>
+  <div class="lead" id="doLead">The report is in your Drive.</div>
+  <div class="actions"><a class="btn" id="doOpen" target="_blank" rel="noopener">Open report</a></div>
+  <button class="c bc u" id="doHome">Home</button>
+</section>
+
+<!-- 10 Earlier quizzes -->
+<section class="scr" id="s-earlier">
+  <button class="c tl u" id="eHome">← Home</button>
+  <div class="title s">Earlier quizzes</div>
+  <div class="list" id="eList"></div>
+</section>
+
+<!-- Rare cases that take over the screen -->
+<section class="scr" id="s-offline" style="z-index:30;background:var(--bg)">
+  <span class="c tl" data-quizname></span>
+  <div class="label amber" style="margin-bottom:16px">No connection</div>
+  <div class="title num" id="offTitle"></div>
+  <div class="lead">Still trying. Nothing is lost: the students' pages keep their events and send them when it's back.</div>
+</section>
+<section class="scr" id="s-version" style="z-index:35;background:var(--bg)">
+  <span class="c tl word">Exam monitor</span>
+  <div class="label red" style="margin-bottom:16px">Version mismatch</div>
+  <div class="title">This page is out of date</div>
+  <div class="lead num" id="verLead"></div>
+  <div class="actions"><button class="btn" id="verReload">Reload</button></div>
+  <button class="c bc u" id="verAnyway">Use it anyway</button>
+</section>
+
+<!-- Full timeline -->
+<div id="tl" class="ov hidden" role="dialog" aria-label="Full timeline">
+  <div class="ovbar"><span class="t1" id="tlName"></span><span class="t2" id="tlId"></span><span class="sp"></span><button id="tlClose">Close</button></div>
+  <div class="ovbody"><div class="tline" id="tlBody"></div></div>
+</div>
+<!-- One screenshot, big -->
+<div id="lb" class="ov hidden" role="dialog" aria-label="Screenshot">
+  <div class="ovbar" style="border:0"><span class="t2" id="lbCap"></span><span class="sp"></span><button id="lbPrev">← Previous</button><button id="lbNext">Next →</button><a id="lbOpen" target="_blank" rel="noopener">Open in Drive</a><button id="lbClose">Close</button></div>
+  <div class="stage"><img id="lbImg" alt=""></div>
+</div>
+<!-- Look at the report first -->
+<div id="rep" class="ov hidden" role="dialog" aria-label="Report preview">
+  <div class="ovbar"><span class="t1">The report</span><span class="t2" id="repState"></span><span class="sp"></span><button id="repClose">Close</button></div>
+  <iframe id="repFrame" title="Report preview"></iframe>
+</div>
+
+<!-- Help -->
+<div id="help" class="ov hidden" role="dialog" aria-label="Help">
+  <div class="ovbar"><span class="t1">Help</span><span class="t2 num" id="helpVer"></span><span class="sp"></span><button id="helpX">Close</button></div>
+  <div class="ovbody"><div class="hb">
+    <h2>Every quiz, in short</h2>
+    <p>You only ever use this dashboard and Google Forms / Classroom. The dashboard never changes your form.</p>
+    <h3>Before class</h3>
     <ol>
-      <li>Keluar dari layar penuh (tombol Esc). Ini tercatat — tidak apa-apa.</li>
-      <li>Klik ikon <b>mata 👁</b> di ujung kanan kolom alamat browser.</li>
-      <li>Pilih <b>izinkan cookie pihak ketiga</b> untuk situs ini. Halaman akan dimuat ulang:
-          bagikan layar lagi lalu klik Mulai kuis (NIM &amp; nama sudah terisi).</li>
+      <li>Make the quiz in Google Forms as usual (multiple choice or checkboxes: keyboards get unplugged).</li>
+      <li>In the form: Settings → Responses → <b>Collect email addresses → Verified</b>, or a short-answer question titled <b>NIM</b>. That's how answers are matched to students.</li>
+      <li>Open the form for editing and copy the whole address bar (it ends in <code>/edit</code>):
+        <figure class="shotmock" aria-hidden="true">
+          <div class="bw"><span class="dots"><i></i><i></i><i></i></span><div class="addr">docs.google.com/forms/d/1AbCdE…xYz/<b>edit</b></div></div>
+          <div class="copyhint">↑ copy this whole address</div>
+          <div class="fbar"><span>Databases Quiz 3</span><span class="ftabs"><u>Questions</u><span>Responses</span><span>Settings</span></span></div>
+          <div class="fbody"></div>
+        </figure></li>
+      <li>Paste it on <b>Home</b>, make sure it's the right quiz, <b>Start watching</b>. That click also turns the alert sound on.</li>
     </ol>
-    <p><b>Muncul halaman masuk Google / “perlu izin”:</b> masuk dengan akun Google kampus
-       (tombol di bawah membuka tab baru), kembali ke sini, lalu klik <b>Muat ulang soal</b>.</p>
-    <p class="helpNote">Masih bermasalah? Angkat tangan, dosen akan membantu.</p>
-    <div class="helpBtns">
-      <button id="helpReload" type="button">Muat ulang soal</button>
-      <button id="helpSignin" type="button" class="secondary">Buka halaman masuk Google</button>
-      <button id="helpClose" type="button" class="secondary">Tutup</button>
+    <h3>In class</h3>
+    <ol>
+      <li>Students open the exam page<span id="hUrl"></span>, sign in, type NIM, name and PC, share the entire screen and press <i>Start quiz</i> (they can do that before the form is open). The count of students ready goes up.</li>
+      <li>When everyone is in, open the form in Google Forms. The questions appear on their screens by themselves and the quiz is live.</li>
+      <li>Nothing wrong: one quiet line and the turning brush circle. Someone leaves the quiz or loses signal: their card takes the screen, with a short sound.</li>
+      <li><b>See everyone</b> shows every student's latest screen, refreshing on its own. Click one to follow that student.</li>
+      <li>To end: close the form in Google Forms. For two minutes you can still reopen it if that was a mistake.</li>
+    </ol>
+    <h3>After</h3>
+    <ol>
+      <li><b>Look now</b> (or later, from <b>Home</b>). One student at a time: what happened in one sentence, the key screenshots, <b>OK</b> or <b>Disqualify…</b> (with a reason). You can change a decision until Finish.</li>
+      <li><b>Finish</b> saves the report to your Drive (folder <b>Exam monitor reports</b>), then deletes this quiz's screenshots and logs. The report is what you keep.</li>
+    </ol>
+
+    <h2>What the colours mean</h2>
+    <p>Normal is quiet. Only something to look at gets a colour, except on <b>See everyone</b>, where every student's card has one.</p>
+    <div class="key">
+      <span class="label green">Fine</span><p>On the exam page, full screen, sharing the screen. ✓ and a time: done (pressed <i>I'm done</i>).</p>
+      <span class="label amber">Away · 30 s</span><p>In another tab or app, out of full screen, or not sharing the screen. Look at that PC.</p>
+      <span class="label red">No signal</span><p>The page was closed, or nothing arrived for a minute. Walk over.</p>
+      <span class="label amber">Check</span><p>After the quiz: left the quiz or full screen at some point, or reopened the exam page right after "Questions not showing?" (allowing cookies reloads it). Look at the screenshots.</p>
+      <span class="label red">Serious</span><p>About the answer or the session: answer sent while away, answer sent before starting or after finishing, more than one answer, no answer received, reopened the exam page (any other time), stopped sharing the screen.</p>
+      <span class="label purple">Answer from outside</span><p>An answer in the form that matches nobody on the exam page: a phone, the Classroom tab, or a typo in the NIM. <b>Match to a student…</b> if it was someone with no answer received.</p>
     </div>
-  </div>
+    <p>Check and Serious are reasons to look at the screenshots, not a decision about the student.</p>
+
+    <h2>Questions</h2>
+    <details><summary>Which link do I paste?</summary><p>The form's <b>editing</b> link, the address you see with the Questions / Responses / Settings tabs (<code>docs.google.com/forms/d/…/edit</code>). From Classroom: open the quiz and click the form attached to it. Not the students' link (<code>…/viewform</code> or <code>forms.gle/…</code>), not the Classroom address, not the responses Sheet: <b>Home</b> tells you at once if you paste one of those.</p></details>
+    <details><summary>I started the wrong form.</summary><p><b>Wrong form?</b> in the corner, until the first answer arrives. It removes the quiz as if it never ran; nothing changes in Google Forms. After an answer, close the form in Google Forms instead.</p></details>
+    <details><summary>How do I start another quiz while one is being watched?</summary><p>Click <b>Home</b> at the top left, next to the quiz name. Paste the new link; it then says the old one stops being watched. The dashboard doesn't close the old form for you.</p></details>
+    <details><summary>A student is in the room but isn't counted.</summary><p>They need to sign in, fill in NIM, name and PC and share the <b>entire screen</b> on the exam page. Make sure they're on the exam page, not the plain form.</p></details>
+    <details><summary>Why is a screen on See everyone a minute old?</summary><p>Each student's page sends a screenshot about once a minute, every 10 seconds while they are away. That's what See everyone shows; nothing is streamed.</p></details>
+    <details><summary>There's no sound.</summary><p>Browsers allow sound only after a click on the page. Start watching counts; after a reload the screen says "Click anywhere to turn sound on".</p></details>
+    <details><summary>Does OK or Disqualify change grades?</summary><p>No. Your decisions only go in a report you can print. The form and its grades are yours to decide, in Google Forms / Classroom; the student sees nothing.</p></details>
+    <details><summary>What's in the report?</summary><p>Every student and your decision, with the time and reason, your notes, and for each thing to look at the screenshots that show it: leaving, 2 seconds later and coming back (for a student's 8 longest times away), the moment an answer was sent while away, the last screen before the exam page was closed. Students with nothing to look at get one line.</p></details>
+    <details><summary>Finish stopped halfway.</summary><p>Nothing is deleted until the report is saved. Press <b>Try again</b>: it carries on where it stopped. If it says "Already finishing on another device", wait a few minutes.</p></details>
+    <details><summary>Can I watch from my phone?</summary><p>Yes, the same dashboard link works on a phone. Don't share it: anyone with it can see the students.</p></details>
+    <details><summary>The dashboard mentions permission.</summary><p>Someone with the Sheet opens it and chooses <b>Exam monitor → 1. Setup</b>, then allows access. This happens after some updates.</p></details>
+
+    <h2>What to tell students beforehand</h2>
+    <pre id="annText">During the quiz, the exam page records when you leave it, and takes a screenshot of your whole screen every minute and every time you leave. That is all it records: nothing before you press "Start quiz" or after you press "I'm done". Only the lecturer sees the screenshots, and they are deleted once the quiz report is saved. Keyboards are unplugged during the quiz.</pre>
+    <div class="row"><button class="btn" id="annCopy">Copy text</button></div>
+
+    <p style="margin-top:40px" class="small">Setting the system up, or changing it: README.md and DETAILS.md, with whoever set it up.</p>
+  </div></div>
 </div>
 
-<div id="overlay" class="hidden">
-  <h2 id="ovTitle"></h2>
-  <p id="ovText"></p>
-  <button id="ovBtn" type="button"></button>
-  <button id="ovFinish" type="button" class="ovLink">Sudah mengirim jawaban? Klik di sini untuk Selesai</button>
-</div>
-
-<!-- ================= DONE SCREEN ================= -->
-<section id="done" class="card hidden">
-  <div class="tick" aria-hidden="true">✓</div>
-  <h1>Selesai</h1>
-  <p class="sub">Pemantauan sudah berhenti. Terima kasih.</p>
-  <p id="doneSending" class="note hidden"><b>Masih mengirim <span id="doneSendingN"></span> catatan ke pemantau</b>
-    (koneksi sempat terputus). Jangan tutup halaman ini dulu; pesan ini hilang sendiri setelah semuanya terkirim.</p>
-  <p class="note"><b>Sebelum meninggalkan PC:</b> keluar dari akun Google supaya mahasiswa berikutnya tidak masuk ke akunmu.</p>
-  <button id="btnSignout" type="button">Keluar dari akun Google</button>
-</section>
-
-<div id="dlg" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="dlgT">
-  <div class="box">
-    <h2 id="dlgT"></h2>
-    <p id="dlgB"></p>
-    <div class="acts">
-      <button id="dlgCancel" type="button" class="secondary">Batal</button>
-      <button id="dlgOk" type="button">OK</button>
-    </div>
-  </div>
-</div>
-
-<!-- hidden video element: fallback source for screenshots -->
-<video id="vid" muted playsinline style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+<div id="toast" class="hidden" role="status"><button id="toastX" aria-label="Close">✕</button><b id="toastT"></b><span id="toastB"></span></div>
 
 <script>
-(() => {
-'use strict';
-
-/* =====================================================================
-   CHANGE THESE  ▼▼▼
-   ===================================================================== */
-const CONFIG = {
-  // ▼ CHANGE (once, ever): your Apps Script web app URL (Deploy → Web app → the URL ending in /exec)
-  //   This is the ONLY line to edit. Which Form to show is set per quiz on the dashboard
-  //   (＋ New exam), so this page never needs re-uploading.
-  ENDPOINT: 'https://script.google.com/macros/s/AKfycbzLV45PZHZcdqDCaw9jCYolKLBfSJb-Nyyhdo3SWMLF2IBUm7FkdHYjqsxS6XsJBvyF/exec',
-
-  // --- tuning (fine as is) ---
-  HEARTBEAT_SEC: 15,      // "I'm alive" ping. The dashboard turns red after 60 s of silence.
-  PERIODIC_SHOT_SEC: 60,  // a screenshot every N seconds even when everything is fine
-  AWAY_SHOT_SEC: 10,      // while the student is away from the quiz: one every N seconds
-  LEAVE_GRACE_MS: 1000,   // focus loss shorter than this is ignored (tab switches count instantly)
-  SHOT_WIDTH: 1280,       // screenshot width in pixels (smaller = less Drive space)
-  SHOT_QUALITY: 0.55,     // JPEG quality 0–1
-  POST_TIMEOUT_SEC: 45,   // a send that takes longer counts as failed and is tried again
-  MAX_QUEUED_SHOTS: 20,   // screenshots waiting to be resent during an outage (oldest "periodic" ones go first)
-};
-/* ===================================================================== */
-
-// Bump on every change to this page (date + number that day); shown small under the steps, so you can see GitHub
-// Pages serves the new file (it can take a few minutes, and a hard reload, Ctrl+Shift+R).
-const PAGE_VERSION = '2026-11-28.2';
-
+const KEY = document.body.dataset.key;
+// Bump on every change, same value as VERSION in Code.gs (date + number that day).
+const DASH_VERSION = '2026-11-29.3';
 const $ = id => document.getElementById(id);
-$('ver').textContent = 'versi ' + PAGE_VERSION;
-const S = {
-  nim: '', name: '', seat: '', sid: uid(),
-  formUrl: '', exam: '', open: null,
-  stream: null, track: null, ic: null,
-  started: false, finished: false, fsUnavailable: false,
-  away: false, awaySince: 0, awayWhy: '', pendingAway: 0,
-  awayTotalMs: 0, leaves: 0, fsExits: 0, shareStops: 0,
-  offset: 0, lastOkAt: 0, lastShotAt: 0, shotBusy: false,
-  timers: [],
+const PAGE_TOKEN = Math.random().toString(36).slice(2) + Date.now().toString(36);   // "Already finishing on another device"
+
+/* ======================= small helpers ======================= */
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function hms(t) { return new Date(t).toTimeString().slice(0, 8); }
+function hm(t) { return new Date(t).toTimeString().slice(0, 5); }
+function natural(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); }
+function fmtDate(t) { return t ? new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + hm(t) : ''; }
+function fmtShort(t) {
+  if (!t) return '';
+  const d = new Date(t), n = new Date();
+  if (d.toDateString() === n.toDateString()) return 'Today';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+function times(n) { return n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
+function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+function pad2(n) { return String(n).padStart(2, '0'); }
+function pcOf(s) { return s && s.seat ? 'PC ' + pad2(s.seat) : ''; }
+function firstName(s) { return String((s && (s.name || s.nim)) || '').split(' ')[0]; }
+function sentence(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+function thumb(id, w) {
+  return 'https://drive.google.com/thumbnail?sz=w' + w + '&id=' + encodeURIComponent(id);
+}
+function driveLink(id) { return 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view'; }
+let toastTimer = null;
+function toast(title, body, tone, ms) {
+  $('toastT').textContent = title; $('toastB').textContent = body || '';
+  $('toast').className = tone || '';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.add('hidden'), ms || 8000);
+}
+$('toastX').onclick = () => $('toast').classList.add('hidden');
+
+/* ======================= server calls ======================= */
+function run(fn, ...args) {
+  return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](KEY, ...args));
+}
+const J = r => typeof r === 'string' ? JSON.parse(r) : r;
+function errText(e) { return String(e && e.message || e || 'Something went wrong.'); }
+
+/* ======================= state ======================= */
+let screen = 'load';          // which screen shows (s-<screen>)
+let cur = null;               // the current quiz as the last poll saw it
+let data = null, dataAt = 0;  // the quiz on screen (current or earlier) and when it arrived
+let viewQuiz = '';            // '' = the current quiz; else the id of the earlier quiz on screen
+let quizList = null;          // listQuizzes
+let serverVersion = null, versionOk = false;
+let lastOk = 0, busy = false, prevView = {}, lastDecAt = 0;
+let audio = null;             // unlocked by a click (Start watching, or anywhere after a reload)
+let chk = null;               // checkFormLink answer, for "Is this the right quiz?"
+let roomMode = 'screens', roomFrom = 'live';
+let oneNim = '', oneTl = null, oneTlSig = '', oneTlAsk = 0;
+let alertFront = '', alertSeen = {};
+let st = { list: [], idx: 0, sub: 'main', tl: null, tlFor: '', guard: 0, fresh: '' };
+let finishing = false, finishState = null;
+
+/* ======================= derived: verdicts, decisions, joins ======================= */
+// a reopen right after "Questions not showing?" (Code.gs counts it as helpReopens) is Check, not Serious
+const SERIOUS = /answer sent|answers sent|no answer|reopened the exam page(?! after)|stopped sharing the screen|answer from outside/;
+const HELP_REOPEN = 'after opening "Questions not showing?": allowing cookies reloads the page';
+const ORDER = ['review', 'outside', 'check'];
+const LIVE_PROB = ['dark', 'away'];
+function cardKey(s) { return s.status === 'outside' ? 'out:' + (s.answers || [0])[0] + ':' + (s.name || '') : 'nim:' + s.nim; }
+function serverNow() { return data ? (data.t || Date.now()) + (Date.now() - dataAt) : Date.now(); }
+function tookPart(d) { return !!d && d.students.some(s => s.status !== 'none' && s.status !== 'outside'); }
+function inGrace(d) { return !!d && !d.past && d.hasExam && !d.open && d.closedAt > 0 && (d.t || Date.now()) + (Date.now() - (d === data ? dataAt : Date.now())) < d.closedAt + (d.graceSec || 120) * 1000; }
+function phaseOf(d) {
+  if (!d || !d.hasExam) return 'none';
+  if (d.past) return 'over';
+  if (d.open) return 'live';
+  if (inGrace(d)) return 'closing';
+  // Students can press Start quiz before the form opens: that is still waiting. Over = the form was open (seen by
+  // the server, or answers / finished students prove it) and is closed now.
+  const wasOpen = d.opened || (d.answers && d.answers.sinceStart > 0) || d.students.some(s => s.status === 'done');
+  return wasOpen && tookPart(d) ? 'over' : 'wait';
+}
+function decisionOf(d, k) {
+  const x = d.decisions && d.decisions[k];
+  if (x) return x;
+  return d.approved && d.approved[k] ? { d: 'ok', at: d.approved[k] } : null;   // approved before OK / Disqualify existed
+}
+/** Every student with what the screens need: verdict, issues, decision; joined outside answers folded in. */
+function prepare(d) {
+  const closed = d.past || !d.open;
+  const list = d.students.map(s => Object.assign({}, s, { key: cardKey(s) }));
+  const byNim = {};
+  list.forEach(s => { if (s.status !== 'outside') byNim[s.nim] = s; });
+  list.forEach(s => {
+    if (s.status !== 'outside') return;
+    const dec = decisionOf(d, s.key);
+    if (dec && dec.d === 'join' && byNim[dec.nim]) { s.hidden = true; byNim[dec.nim].joined = s; }
+  });
+  const a = d.answers || {};
+  list.forEach(s => {
+    const iss = [];
+    if (s.status !== 'outside') {
+      if (s.leaves) iss.push('left the quiz ' + times(s.leaves) + ', away ' + s.awayTotalSec + ' s');
+      if (s.fsExits) iss.push('left full screen ' + times(s.fsExits));
+      if (s.restarts) iss.push('reopened the exam page ' + times(s.restarts));
+      if (s.helpReopens) iss.push('reopened the exam page after "Questions not showing?" ' + times(s.helpReopens));
+      if (s.shareStops) iss.push('stopped sharing the screen ' + times(s.shareStops));
+      (s.answerFlags || []).forEach(f => iss.push(f));
+      if (s.joined) iss.push('answer from outside (' + (s.joined.name || 'no email') + ')');
+      else if (s.status !== 'none' && !(s.answers || []).length && closed && a.total && a.canMatch) iss.push('no answer received');
+    }
+    s.issues = iss;
+    s.verdict = s.status === 'outside' ? 'outside' : !iss.length ? 'clean' : iss.some(x => SERIOUS.test(x)) ? 'review' : 'check';
+    s.dec = decisionOf(d, s.key);
+    if (s.dec && s.dec.d === 'join') s.dec = null;
+    s.needs = !s.hidden && s.status !== 'none' && s.verdict !== 'clean';
+  });
+  return list;
+}
+function bySeat(a, b) { return natural(a.seat || 'zzz', b.seat || 'zzz') || natural(a.nim, b.nim); }
+function needList(list) {
+  return list.filter(s => s.needs).sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict) || bySeat(a, b));
+}
+function counts(list) {
+  const need = list.filter(s => s.needs);
+  return { need: need.length, todo: need.filter(s => !s.dec).length, ok: need.filter(s => s.dec && s.dec.d === 'ok').length,
+    disq: need.filter(s => s.dec && s.dec.d === 'disq').length,
+    matched: list.filter(s => s.status === 'outside' && s.hidden).length,   // answers from outside matched to a student
+    students: list.filter(s => s.status !== 'outside' && s.status !== 'none').length };
+}
+
+/* ======================= screens ======================= */
+const LIVE_SCREENS = ['wait', 'live', 'room', 'one', 'find', 'cancel', 'closing'];
+const OVER_SCREENS = ['over', 'student', 'decided', 'saving', 'done'];
+function show(name) {
+  screen = name;
+  document.querySelectorAll('.scr').forEach(s => { if (s.id !== 's-offline' && s.id !== 's-version') s.classList.toggle('on', s.id === 's-' + name); });
+  const qn = (data && data.exam) || (cur && cur.exam) || '';
+  // on 3 / 4 the quiz name is also the way home: say so, quietly
+  document.querySelectorAll('[data-quizname]').forEach(b => { if (b.tagName === 'BUTTON') b.innerHTML = esc(qn) + '<span class="home">Home</span>'; else b.textContent = qn; });
+  showSoundLine(); showOffline();
+}
+function showSoundLine() {
+  const want = !audio && ['wait', 'live', 'room', 'one'].includes(screen) && !viewQuiz;
+  $('soundline').classList.toggle('hidden', !want);
+}
+
+/* ---------- 1 Home ---------- */
+function liveNow() { return !!(cur && cur.hasExam && ['wait', 'live', 'closing'].includes(cur.phase)); }
+function goHome() {
+  viewQuiz = ''; closeOverlays();
+  if (cur && !liveNow() && data && !data.past) { /* keep the current quiz's data for its line */ }
+  show('home'); renderHome(); loadQuizList();
+  busy = false; poll(true);
+}
+function unfinished() {
+  if (!quizList) return null;
+  // over and not finished; the current quiz only once it is over
+  const rows = quizList.quizzes.filter(q => !q.cleared && (!q.current || (cur && cur.phase === 'over')));
+  rows.sort((a, b) => b.started - a.started);
+  return rows[0] || null;
+}
+function rowState(q) {
+  const sm = q.summary;
+  if (q.cleared) return { text: 'Report', kind: 'report' };
+  if (!sm) return { text: 'not finished', kind: 'open' };
+  if (sm.toDecide) return { text: sm.toDecide + ' to look at', kind: 'look' };
+  return { text: 'ready to finish', kind: 'finish' };
+}
+function renderHome() {
+  let line = '';
+  if (liveNow()) line = '<button class="lnk" data-golive>' + esc(cur.exam) + ' is being watched</button> →';
+  else {
+    const q = unfinished();
+    if (q) {
+      const s = rowState(q);
+      line = '<button class="lnk" data-q="' + esc(q.id) + '" data-cur="' + (q.current ? 1 : '') + '" data-kind="' + s.kind + '">' + esc(q.title) +
+        (s.kind === 'look' ? ' still has ' + s.text : s.kind === 'finish' ? ' is ready to finish' : ' isn\'t finished') + '</button> →';
+    }
+  }
+  $('homeLine').innerHTML = line;
+}
+$('homeLine').onclick = e => {
+  if (e.target.closest('[data-golive]')) return openCurrent();
+  const b = e.target.closest('[data-q]');
+  if (b) openQuiz(b.dataset.q, !!b.dataset.cur, b.dataset.kind);
+};
+$('toEarlier').onclick = () => { show('earlier'); renderEarlier(); loadQuizList(); };
+function loadQuizList() {
+  google.script.run.withSuccessHandler(raw => {
+    quizList = J(raw);
+    serverVersion = quizList.version || ''; checkVersion();
+    if (screen === 'wait') paintExamUrl();
+    if (screen === 'home') renderHome();
+    if (screen === 'earlier') renderEarlier();
+  }).withFailureHandler(() => {}).listQuizzes(KEY);
+}
+
+/* the link: pasting is the action; wrong links are explained under the field */
+function linkProblem(l) {
+  if (/\/forms\/d\/e\//.test(l) || /\/viewform/.test(l) && !/\/forms\/d\/(?!e\/)[A-Za-z0-9_-]{20,}/.test(l))
+    return 'That\'s the link students use to answer (…/viewform). Open the form for editing instead and copy that address (it ends in /edit).';
+  if (/forms\.gle\//.test(l)) return 'That\'s the short link for students (forms.gle/…). Open the form for editing and copy the address at the top (it ends in /edit).';
+  if (/classroom\.google\.com/.test(l)) return 'That\'s a Classroom link. In Classroom, click the form attached to the quiz so it opens in Google Forms, then copy that address (it ends in /edit).';
+  if (/\/spreadsheets\//.test(l)) return 'That\'s a Google Sheet (the responses). Copy the address of the form itself instead (docs.google.com/forms/d/…/edit).';
+  if (!/\/forms\/d\/(?!e\/)[A-Za-z0-9_-]{20,}/.test(l)) return 'That isn\'t a Google Form link. Open the form for editing and copy the address at the top (docs.google.com/forms/d/…/edit).';
+  return '';
+}
+let checking = false;
+async function checkLink() {
+  const l = $('link').value.trim();
+  if (!l || checking) return;
+  const bad = linkProblem(l);
+  $('linkMsg').className = 'msg';
+  if (bad) { $('linkMsg').textContent = bad; return; }
+  checking = true;
+  $('linkMsg').className = 'msg calm'; $('linkMsg').textContent = 'Checking the form…';
+  try {
+    const r = J(await run('checkFormLink', l));
+    checking = false;
+    if (!r.ok) { $('linkMsg').className = 'msg'; $('linkMsg').textContent = r.message; return; }
+    $('linkMsg').textContent = '';
+    chk = Object.assign(r, { link: l });
+    showConfirm();
+  } catch (e) { checking = false; $('linkMsg').className = 'msg'; $('linkMsg').textContent = 'Couldn\'t check the form: ' + errText(e); }
+}
+$('link').addEventListener('paste', () => setTimeout(checkLink, 0));
+$('link').addEventListener('keydown', e => { if (e.key === 'Enter') checkLink(); });
+$('link').addEventListener('input', () => { if (!$('link').value.trim()) $('linkMsg').textContent = ''; });
+
+/* ---------- 2 Is this the right quiz? ---------- */
+const HOW = { nim: 'Answers are matched by the NIM question.', email: 'Answers are matched by verified email.',
+  typed: 'Answers are matched by the email students type in. A typo shows as an answer from outside.' };
+function showConfirm() {
+  $('cfTitle').textContent = chk.title;
+  $('cfHow').textContent = HOW[chk.how] || HOW.email;
+  const w = [];
+  if (liveNow()) w.push(cur.exam + ' is still being watched; starting stops it.');
+  if (chk.used && chk.used.length) w.push('You watched this form ' + (chk.used.length > 1 ? chk.used.length + ' times before, last' : 'before,') +
+    ' on ' + fmtDate(chk.used[0].started) + '. Starting again makes a separate quiz with its own report (for a make-up, say).');
+  $('cfWarn').innerHTML = w.map(x => '<div class="warn">' + esc(x) + '</div>').join('');
+  $('cfGo').disabled = false; $('cfGo').textContent = 'Start watching';
+  $('cfMsg').classList.add('hidden');
+  show('confirm');
+  $('cfGo').focus();
+}
+$('cfBack').onclick = () => { chk = null; $('link').value = ''; show('home'); renderHome(); $('link').focus(); };
+$('cfGo').onclick = async () => {
+  unlockSound();                  // this click is what lets the alert sound play later
+  $('cfGo').disabled = true; $('cfGo').textContent = 'Starting…';
+  try {
+    const r = J(await run('startNewExamFromDashboard', chk.link));
+    if (!r.ok) throw new Error(r.message);
+    $('link').value = '';
+    cur = { quizId: '', exam: r.exam, hasExam: true, phase: 'wait' };
+    data = null; viewQuiz = ''; prevView = {}; alertSeen = {}; alertFront = '';
+    show('wait'); $('wTitle').textContent = '0 students ready';
+    busy = false; poll(true); loadQuizList();
+  } catch (e) {
+    $('cfGo').disabled = false; $('cfGo').textContent = 'Start watching';
+    $('cfMsg').textContent = 'Couldn\'t start: ' + errText(e) + (/permission/i.test(errText(e)) ? ' Open the Sheet, choose Exam monitor → 1. Setup, and allow access.' : '');
+    $('cfMsg').classList.remove('hidden');
+  }
 };
 
-function uid() {
-  try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+/* ======================= polling: the current quiz ======================= */
+let tick = 0;
+function wantsFastPoll() { return !viewQuiz && LIVE_SCREENS.includes(screen); }   // every 3 s while watching, else every 15 s
+function poll(force) {
+  if (busy) return;
+  if (!force && !wantsFastPoll() && (tick++ % 5)) return;
+  if (finishing) return;
+  busy = true;
+  const asked = Date.now();
+  google.script.run.withSuccessHandler(raw => {
+    busy = false;
+    const d = J(raw);
+    lastOk = Date.now();
+    if (asked < lastDecAt && data && !viewQuiz && data.quizId === d.quizId) { d.decisions = data.decisions; d.approved = data.approved; d.notes = data.notes; }
+    const first = !cur || cur.first;
+    cur = { quizId: d.quizId, exam: d.exam, hasExam: d.hasExam, phase: phaseOf(d) };
+    if (!viewQuiz) { data = d; dataAt = Date.now(); }
+    showOffline();
+    route(first);
+  }).withFailureHandler(() => { busy = false; showOffline(); }).getState(KEY);
 }
-
-/* ---------------- talking to the backend ---------------- */
-function base() { return { exam: S.exam, nim: S.nim, name: S.name, seat: S.seat, sid: S.sid }; }
-
-// Which Form, its title, and whether it's open — all come from the Sheet.
-function loadConfig() {
-  $('cfgMsg').textContent = 'Memuat kuis…';
-  $('cfgRetry').classList.add('hidden');
-  return fetch(CONFIG.ENDPOINT + '?config=1')
-    .then(r => r.text())
-    .then(txt => {
-      let j;
-      try { j = JSON.parse(txt); }
-      catch (e) {   // got a page instead of data: old deployment, not public, or wrong ENDPOINT
-        throw new Error('Server pemantau tidak menjawab dengan benar (kode: ' +
-          (/Not found/i.test(txt) ? 'deployment lama — perlu New version' : 'ENDPOINT/akses salah') + ').');
-      }
-      if (!j.ok || !j.formUrl) throw new Error('Kuis belum disiapkan dosen. Tunggu, lalu klik "Coba lagi".');
-      S.formUrl = j.formUrl; S.exam = j.exam || 'Kuis';
-      if (typeof j.t === 'number') S.offset = j.t - Date.now();
-      $('examTitle').textContent = S.exam; document.title = S.exam;
-      setOpen(j.open);
-      $('cfgMsg').textContent = '';
-    })
-    .catch(err => {
-      $('cfgMsg').textContent = (err && err.message && !/fetch/i.test(err.message)) ? err.message
-        : 'Tidak bisa terhubung ke server pemantau (cek internet, atau ENDPOINT di halaman ini).';
-      $('cfgRetry').classList.remove('hidden');
-    })
-    .then(refreshSetup);
-}
-
-// Quiz opened/closed from the dashboard. When it opens, reload the embedded Form
-// (it was showing "not accepting responses"), so students don't have to do anything.
-function setOpen(open) {
-  if (typeof open !== 'boolean') return;
-  const was = S.open;
-  S.open = open;
-  $('closedNote').classList.toggle('hidden', open);
-  if (was === false && open && S.started && !S.finished) $('frame').src = formEmbedUrl();
-}
-
-// Sends one item. Resolves to the server's answer, or null when it didn't get through (no internet, timeout,
-// Apps Script busy or erroring: then the server answers { retry: true } or something that isn't JSON).
-function post(obj) {
-  // Plain text body → no CORS preflight, which Apps Script can't answer.
-  const body = JSON.stringify(Object.assign(base(), obj));
-  const ctl = ('AbortController' in window) ? new AbortController() : null;
-  const timer = ctl ? setTimeout(() => ctl.abort(), CONFIG.POST_TIMEOUT_SEC * 1000) : 0;
-  return fetch(CONFIG.ENDPOINT, { method: 'POST', body, signal: ctl ? ctl.signal : undefined })
-    .then(r => r.json())
-    .then(j => {
-      if (j && typeof j.t === 'number') { S.offset = j.t - Date.now(); S.lastOkAt = Date.now(); }
-      if (j) setOpen(j.open);
-      return j && !j.retry ? j : null;
-    })
-    .catch(() => null)
-    .then(j => { clearTimeout(timer); return j; });
-}
-function beacon(obj) {   // fire-and-forget, survives the tab closing
-  try { return navigator.sendBeacon(CONFIG.ENDPOINT, new Blob([JSON.stringify(Object.assign(base(), obj))], { type: 'text/plain' })); }
-  catch (e) { return false; }
-}
-
-/* Events and screenshots are evidence: they go through a queue and are resent until the server has them.
-   Each keeps the time it happened (server clock) and an id, so a resend is logged at the right time and never twice.
-   Events go before screenshots. Heartbeats are not queued: the next one replaces a lost one. */
-const Q = { items: [], busy: false, fails: 0, timer: 0 };
-function serverNow() { return Date.now() + S.offset; }
-function enqueue(obj) {
-  const item = Object.assign({ eid: uid(), at: serverNow() }, obj);
-  Q.items.push(item);
-  const shots = Q.items.filter(x => x.kind === 'shot');
-  if (shots.length > CONFIG.MAX_QUEUED_SHOTS) {          // long outage: drop the least useful screenshot
-    const drop = shots.find(x => x.reason === 'periodic') || shots[0];
-    Q.items.splice(Q.items.indexOf(drop), 1);
+/** After each update of the current quiz: move between screens by itself (the form opens, closes, the grace ends). */
+function route(first) {
+  if (screen === 'load' && !viewQuiz) {
+    // opens on the quiz being watched; otherwise home (with its one line for an unfinished quiz)
+    if (liveNow()) return openCurrent();
+    if (!first && cur && cur.phase === 'over' && data && data.hasExam && !data.past) return enterOver();
+    show('home'); renderHome(); return;
   }
-  const done = new Promise(res => { item.done = res; });
-  flush();
-  return done;
+  if (screen === 'home') { renderHome(); return; }
+  if (viewQuiz || !data) return;
+  const ph = phaseOf(data);
+  if (ph === 'none') { if (LIVE_SCREENS.includes(screen) || ['over', 'student', 'decided'].includes(screen)) goHome(); return; }
+  if (LIVE_SCREENS.includes(screen)) {
+    if (ph === 'over') return enterOver();
+    if (ph === 'closing' && screen !== 'closing') show('closing');
+    else if (ph === 'live' && (screen === 'wait' || screen === 'closing')) show('live');
+    else if (ph === 'wait' && (screen === 'live' || screen === 'closing' || screen === 'one')) show('wait');
+    if (screen === 'cancel' && data.answers && data.answers.sinceStart) { show(cancelFrom); }
+  } else if (['over', 'decided'].includes(screen) && ph !== 'over') {
+    return openCurrent();       // the form was reopened
+  }
+  paintScreen();
 }
-function flush() {
-  if (Q.busy || !Q.items.length) return;
-  clearTimeout(Q.timer); Q.timer = 0;
-  const item = Q.items.find(x => x.kind !== 'shot') || Q.items[0];
-  Q.busy = true;
-  const send = Object.assign({}, item); delete send.done;
-  post(send).then(j => {
-    Q.busy = false;
-    if (j) {                                             // recorded (or nothing to record): done with it
-      Q.items.splice(Q.items.indexOf(item), 1);
-      Q.fails = 0;
-      item.done(j);
-      flush();
-    } else {                                             // not sent: try again later, a bit slower each time (max 30 s)
-      Q.fails++;
-      Q.timer = setTimeout(flush, Math.min(30, 2 * Q.fails) * 1000);
+function openCurrent() {
+  viewQuiz = ''; closeOverlays();
+  const ph = cur ? cur.phase : 'none';
+  if (!data || data.past) { data = null; show('load'); busy = false; poll(true); return; }
+  if (ph === 'over') return enterOver();
+  show(ph === 'closing' ? 'closing' : ph === 'live' ? 'live' : 'wait');
+  paintScreen();
+}
+function paintScreen() {
+  if (!data) return;
+  if (screen === 'wait') paintWait();
+  else if (screen === 'live') paintLive();
+  else if (screen === 'room') paintRoom();
+  else if (screen === 'one') paintOne();
+  else if (screen === 'find') paintFind();
+  else if (screen === 'closing') paintClosing();
+  else if (screen === 'over') paintOver();
+  document.querySelectorAll('[data-cancel]').forEach(b => b.classList.toggle('hidden', !canCancel()));
+}
+function canCancel() { return !viewQuiz && !!data && !data.past && !!data.quizId && !(data.answers && data.answers.sinceStart); }
+
+/* ---------- 3 Waiting for the room ---------- */
+function paintWait() {
+  const n = data.students.filter(s => s.status !== 'outside').length;
+  $('wTitle').textContent = plural(n, 'student') + ' ready';
+  paintExamUrl();
+}
+/** The exam page address (EXAM_PAGE_URL in Code.gs), shown without https:// and the last slash. */
+function examUrl() { return (quizList && quizList.examPage) || ''; }
+function shortUrl(u) { return u.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+function paintExamUrl() {
+  const u = examUrl();
+  $('wUrl').className = 'examurl num' + (u ? '' : ' none');
+  $('wUrl').textContent = u ? shortUrl(u) : 'Ask whoever set up the exam monitor for the exam page address.';
+  $('wCopyRow').classList.toggle('hidden', !u);
+}
+async function copyText(text, el) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok && el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { ok = document.execCommand('copy'); } catch (e) {} }
+  return ok;
+}
+$('wCopy').onclick = async () => {
+  const ok = await copyText(examUrl(), $('wUrl'));
+  toast(ok ? 'Copied' : 'Selected', ok ? 'Paste it into Classroom, or write it on the board.' : 'Press Ctrl+C to copy it.', 'ok', 4000);
+};
+$('wSee').onclick = () => { roomFrom = 'wait'; show('room'); paintRoom(); };
+
+/* ---------- 4 Live ---------- */
+function liveSec(s) { return Math.round((s.awayNowSec || 0) + (Date.now() - dataAt) / 1000); }
+function alertStart(s) {
+  if (s.status === 'away') return serverNow() - liveSec(s) * 1000;
+  const m = /(\d+) s/.exec(s.reason || '');
+  if (s.lastEvent && s.lastEvent.type === 'closed') return s.lastEvent.at;
+  return serverNow() - (m ? Number(m[1]) * 1000 : 0);
+}
+function alertLabel(s) {
+  if (s.status === 'away') return 'Away · ' + liveSec(s) + ' s';
+  const m = /(\d+) s/.exec(s.reason || '');
+  const sec = m ? Number(m[1]) + (Date.now() - dataAt) / 1000 : (serverNow() - alertStart(s)) / 1000;
+  return 'No signal' + (sec >= 30 ? ' · ' + Math.max(1, Math.round(sec / 60)) + ' min' : '');
+}
+const AWAY_WHAT = { 'other window / app': 'Switched to another window', 'other tab / minimised': 'Opened another tab or minimised the quiz',
+  'screen share stopped': 'Stopped sharing the screen', 'not fullscreen': 'Left full screen' };
+function alertWhat(s) {
+  if (s.status === 'away') {
+    const t = s.lastEvent && /leave|fullscreen_exit|share_stopped/.test(s.lastEvent.type) ? s.lastEvent.at : alertStart(s);
+    return (AWAY_WHAT[s.reason] || sentence(s.reason) || 'Left the quiz') + ' at ' + hm(t) + '.' + (s.leaves > 1 ? ' The ' + ordinal(s.leaves) + ' time.' : '');
+  }
+  if (s.lastEvent && s.lastEvent.type === 'closed') return 'Closed the exam page at ' + hm(s.lastEvent.at) + '.';
+  return 'The page stopped sending at ' + hm(alertStart(s)) + '. Screen share or browser closed?';
+}
+function ordinal(n) { return n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'); }
+function paintLive() {
+  const list = prepare(data);
+  const room = list.filter(s => s.status !== 'outside' && s.status !== 'none');
+  const alerts = room.filter(s => LIVE_PROB.includes(s.status)).sort((a, b) => alertStart(b) - alertStart(a));
+  // a resolved alert fades out of the deck (0.5 s) before the next card, or the calm screen, comes in. Only when the
+  // card was on screen just now: coming back to this screen later just shows what is true.
+  if (deckFading) return;
+  const front = !$('alerts').classList.contains('hidden') && $('deck').querySelector('.alert');
+  const seenNow = Date.now() - livePaintAt < 6000;
+  livePaintAt = Date.now();
+  if (front && seenNow && !alerts.some(s => s.nim === front.dataset.nim) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    deckFading = true; front.classList.remove('in'); front.classList.add('out');
+    setTimeout(() => { deckFading = false; deckSig = ''; $('deck').innerHTML = ''; if (screen === 'live' && data) paintLive(); }, 520);
+    return;
+  }
+  // sound + jump to the front: a student who just became a problem
+  let fresh = '';
+  alerts.forEach(s => { if (!alertSeen[s.nim] && Object.keys(prevView).length) fresh = fresh || s.nim; });
+  room.forEach(s => { prevView[s.nim] = s.status; });
+  Object.keys(alertSeen).forEach(n => { if (!alerts.some(s => s.nim === n)) delete alertSeen[n]; });
+  alerts.forEach(s => { alertSeen[s.nim] = alertSeen[s.nim] || Date.now(); });
+  if (fresh) { alertFront = fresh; beep(); }
+  if (!alerts.some(s => s.nim === alertFront)) alertFront = alerts.length ? alerts[0].nim : '';
+  const finished = room.filter(s => s.status === 'done').length;
+  const moments = room.filter(s => !LIVE_PROB.includes(s.status)).reduce((t, s) => t + (s.leaves || 0) + (s.fsExits || 0) + (s.restarts || 0) + (s.helpReopens || 0) + (s.shareStops || 0), 0);
+  const momentsTxt = moments ? moments + ' to look at after the quiz' : '';
+  $('calm').classList.toggle('hidden', !!alerts.length);
+  $('alerts').classList.toggle('hidden', !alerts.length);
+  if (!alerts.length) {
+    $('lTitle').textContent = 'Watching ' + plural(room.length, 'student');
+    $('lLead').textContent = [finished ? finished + ' done' : '', momentsTxt].filter(Boolean).join(' · ') || ' ';
+    $('lBottom').textContent = 'To end the quiz, close the form in Google Forms';
+  } else {
+    paintDeck(alerts);
+    $('aOthers').textContent = plural(room.length - alerts.length, 'other') + ' fine';
+    $('lBottom').textContent = momentsTxt || 'To end the quiz, close the form in Google Forms';
+  }
+}
+let deckSig = '', deckFading = false, livePaintAt = 0;
+function paintDeck(alerts) {
+  const i = Math.max(0, alerts.findIndex(s => s.nim === alertFront));
+  const s = alerts[i];
+  const red = s.status === 'dark';
+  const sig = s.nim + '|' + (s.shot ? s.shot.id : '') + '|' + s.status + '|' + alerts.length;
+  if (sig !== deckSig) {
+    const isNew = !deckSig.startsWith(s.nim + '|');
+    deckSig = sig;
+    const peeks = alerts.slice(i + 1).concat(alerts.slice(0, i)).slice(0, 2);
+    $('deck').className = 'deck' + (alerts.length > 1 ? ' many' : '');
+    $('deck').innerHTML = peeks.map((p, k) => '<div class="peek p' + (k + 1) + (p.status === 'dark' ? ' r' : '') + '"></div>').reverse().join('') +
+      '<div class="alert' + (red ? ' r' : '') + (isNew ? ' in' : '') + '" data-nim="' + esc(s.nim) + '"><div class="who">' +
+      '<div class="label num ' + (red ? 'red' : 'amber') + '" data-lab></div>' +
+      '<div class="name">' + esc(s.name || s.nim) + '</div>' +
+      '<div class="small num">' + esc([pcOf(s), s.nim].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="what" data-what></div></div>' +
+      (s.shot ? '<div class="pic" data-shot="' + esc(s.shot.id) + '"><img alt="Latest screen" src="' + esc(thumb(s.shot.id, 500)) + '"></div>' : '') + '</div>';
+  }
+  const card = $('deck').querySelector('.alert');
+  card.querySelector('[data-lab]').textContent = alertLabel(s);
+  card.querySelector('[data-what]').textContent = alertWhat(s);
+  $('car').classList.toggle('hidden', alerts.length < 2);
+  $('carDots').innerHTML = alerts.map((a, k) => '<i class="' + (a.status === 'dark' ? 'r' : '') + (k === i ? ' on' : '') + '"></i>').join('');
+  $('carCnt').textContent = (i + 1) + ' of ' + alerts.length;
+  $('deck').dataset.order = alerts.map(a => a.nim).join(',');
+}
+function stepDeck(d) {
+  const order = ($('deck').dataset.order || '').split(',').filter(Boolean);
+  if (order.length < 2) return;
+  const i = order.indexOf(alertFront);
+  alertFront = order[(i + d + order.length) % order.length];
+  paintLive();
+}
+$('carPrev').onclick = () => stepDeck(-1);
+$('carNext').onclick = () => stepDeck(1);
+$('deck').onclick = e => {
+  const p = e.target.closest('.pic[data-shot]');
+  if (p) { const a = e.target.closest('.alert'); const s = data.students.find(x => x.nim === a.dataset.nim); return openLb([{ fileId: p.dataset.shot, cap: (s ? s.name : '') + ', latest screen' }], 0); }
+  const a = e.target.closest('.alert');
+  if (a) openOne(a.dataset.nim);
+};
+$('lSee').onclick = $('aSee').onclick = () => { roomFrom = 'live'; show('room'); paintRoom(); };
+
+/* ---------- 4c / 4d See everyone ---------- */
+function seatOf(s) { const n = parseInt(s.seat, 10); return isFinite(n) && n > 0 && n < 200 ? n : 0; }
+/** The room by PC number: gaps are empty PCs, a second student on the same PC and students without a PC go at the end. */
+function layout(list) {
+  const room = list.filter(s => s.status !== 'outside').sort(bySeat);
+  const max = room.reduce((m, s) => Math.max(m, seatOf(s)), 0);
+  const slots = [], taken = {}, extra = [];
+  room.forEach(s => { const n = seatOf(s); if (n && !taken[n]) taken[n] = s; else extra.push(s); });
+  for (let n = 1; n <= max; n++) slots.push(taken[n] ? { s: taken[n], pc: n } : { pc: n, empty: true });
+  extra.forEach(s => slots.push({ s, pc: seatOf(s), twice: !!seatOf(s) }));
+  return slots;
+}
+/** Card colour on See everyone: ok / done / away / dark (now) / check / serious (past). */
+function roomState(s) {
+  if (s.status === 'none') return 'ready';
+  if (s.status === 'away') return 'away';
+  if (s.status === 'dark') return 'dark';
+  if (s.verdict === 'review') return 'serious';
+  if (s.verdict === 'check') return 'check';
+  return s.status === 'done' ? 'done' : 'ok';
+}
+function doneTime(s) { const t = (s.answers || [])[0] || (s.lastEvent && s.lastEvent.type === 'finish' && s.lastEvent.at); return t ? '✓ ' + hm(t) : '✓'; }
+function seatTag(s, st2) {
+  if (st2 === 'away') return 'AWAY · ' + liveSec(s) + ' S';
+  if (st2 === 'dark') return 'NO SIGNAL';
+  if (st2 === 'check') return 'CHECK';
+  if (st2 === 'serious') return 'SERIOUS';
+  if (st2 === 'done') return doneTime(s);
+  return '';
+}
+function shotAge(s) {
+  if (!s.shot) return '';
+  const sec = Math.max(0, Math.round((serverNow() - s.shot.at) / 1000));
+  return sec < 5 ? 'now' : sec < 120 ? sec + ' s' : Math.round(sec / 60) + ' min';
+}
+let wallSig = '', namesSig = '';
+function paintRoom() {
+  const fromWait = roomFrom === 'wait';
+  const mode = fromWait ? 'names' : roomMode;
+  $('rBack').textContent = fromWait ? '← Back' : '← Back to watching';
+  $('rSwitch').classList.toggle('hidden', fromWait);
+  $('rSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('wall').classList.toggle('hidden', mode !== 'screens');
+  $('seats').classList.toggle('hidden', mode !== 'names');
+  $('rBottom').textContent = mode === 'screens' ? 'Each screen refreshes about once a minute, every 10 s while away. Click one to see it bigger.'
+    : fromWait ? 'By PC number, as the room is laid out. Empty PCs are the numbers nobody typed.' : 'By PC number, as the room is laid out';
+  const slots = layout(prepare(data));
+  if (mode === 'names') {
+    const sig = slots.map(x => x.empty ? 'e' + x.pc : x.s.nim).join(',');
+    if (sig !== namesSig) {
+      namesSig = sig;
+      $('seats').innerHTML = slots.map(x => x.empty ? '<div class="seat empty"><div class="p"><span>PC ' + pad2(x.pc) + '</span></div></div>'
+        : '<div class="seat" data-nim="' + esc(x.s.nim) + '"><div class="p"><span>' + (x.pc ? 'PC ' + pad2(x.pc) + (x.twice ? ' (twice)' : '') : 'No PC') +
+          '</span><b></b></div><div class="s">' + esc(x.s.name || x.s.nim) + '</div></div>').join('');
     }
-    updateQueueNote();
-  });
-}
-// Waits until the queue is empty, or ms have passed. Resolves true when everything got through.
-function drained(ms) {
-  return new Promise(res => {
-    const t0 = Date.now();
-    (function check() {
-      if (!Q.items.length) return res(true);
-      if (Date.now() - t0 >= ms) return res(false);
-      setTimeout(check, 250);
-    })();
-  });
-}
-function updateQueueNote() {
-  const n = Q.items.length;
-  $('doneSending').classList.toggle('hidden', !n || !S.finished);
-  $('doneSendingN').textContent = n;
-}
-function event(type, detail) { return enqueue({ kind: 'event', type, detail: detail || '' }); }
-
-function trackLive() { return !!(S.track && S.track.readyState === 'live'); }
-function isFs() { return !!document.fullscreenElement; }
-function awayNowMs() { return S.away ? Date.now() - S.awaySince : 0; }
-
-function snapshot() {
-  return {
-    visible: document.visibilityState === 'visible', focused: document.hasFocus(),
-    fs: isFs(), fsUnavailable: S.fsUnavailable, sharing: trackLive(),
-    away: S.away, awayNowMs: awayNowMs(), awayTotalMs: S.awayTotalMs + awayNowMs(),
-    leaves: S.leaves, fsExits: S.fsExits, shareStops: S.shareStops, finished: S.finished,
-  };
-}
-function heartbeat() {
-  return post({ kind: 'hb', st: snapshot() }).then(j => {
-    if (j && Q.items.length && !Q.busy) { Q.fails = 0; flush(); }   // connection is back: resend now, not after the wait
-    return j;
-  });
-}
-
-/* ---------------- screen sharing + screenshots ---------------- */
-async function shareScreen() {
-  showErr('');
-  try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'monitor', frameRate: 5 },
-      audio: false,
-      selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include',
+    slots.forEach(x => {
+      if (x.empty) return;
+      const el = $('seats').querySelector('[data-nim="' + CSS.escape(x.s.nim) + '"]');
+      if (!el) return;
+      const k = roomState(x.s);
+      el.className = 'seat ' + k;
+      el.querySelector('b').textContent = seatTag(x.s, k);
     });
-    const track = stream.getVideoTracks()[0];
-    const surface = track.getSettings().displaySurface;
-    if (surface && surface !== 'monitor') {
-      track.stop();
-      showErr('Yang dibagikan harus "Seluruh layar" (Entire screen), bukan satu tab/jendela. Coba lagi.');
-      return false;
-    }
-    S.stream = stream; S.track = track;
-    try { S.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null; } catch (e) { S.ic = null; }  // optional; the <video> fallback works too
-    const v = $('vid'); v.srcObject = stream; v.play().catch(() => {});
-    track.addEventListener('ended', onShareEnded);
-    return true;
-  } catch (e) {
-    showErr('Berbagi layar dibatalkan atau diblokir. Klik "Bagikan layar" lagi.');
-    return false;
+    return;
+  }
+  const sig = slots.map(x => x.empty ? 'e' + x.pc : x.s.nim).join(',');
+  if (sig !== wallSig) {
+    wallSig = sig;
+    $('wall').innerHTML = slots.map(x => x.empty ? '<div class="t empty"><div class="scr2"></div><div class="meta"><span class="n"><i>PC ' + pad2(x.pc) + '</i></span></div></div>'
+      : '<div class="t" data-nim="' + esc(x.s.nim) + '"><div class="scr2"><span class="bar"></span></div><div class="meta"><span class="n"><i>' +
+        (x.pc ? 'PC ' + pad2(x.pc) : '–') + '</i>' + esc(firstName(x.s)) + '</span><span class="age"></span></div></div>').join('');
+  }
+  slots.forEach(x => {
+    if (x.empty) return;
+    const el = $('wall').querySelector('[data-nim="' + CSS.escape(x.s.nim) + '"]');
+    if (el) paintTile(el, x.s);
+  });
+}
+function paintTile(el, s) {
+  const k = roomState(s);
+  const fresh = el.classList.contains('fresh');
+  el.className = 't ' + (k === 'ready' ? 'ok' : k) + (s.shot ? '' : ' noshot') + (fresh ? ' fresh' : '');
+  const tag = seatTag(s, k);
+  el.querySelector('.age').textContent = tag || shotAge(s);
+  const id = s.shot ? s.shot.id : '';
+  if (id && el.dataset.shot !== id) {
+    const first = !el.dataset.shot;
+    el.dataset.shot = id;
+    crossfade(el.querySelector('.scr2'), thumb(id, 320), first);
+    if (!first) { el.classList.add('fresh'); setTimeout(() => el.classList.remove('fresh'), 2500); }
   }
 }
-
-function onShareEnded() {
-  if (!S.started || S.finished) { refreshSetup(); return; }
-  S.shareStops++;
-  event('share_stopped');
-  heartbeat();
-  updateOverlay();
+/** A new screenshot fades in over the old one (0.7 s), once it has loaded. */
+function crossfade(box, src, instant) {
+  const old = [...box.querySelectorAll('img.layer')];
+  const im = new Image();
+  im.className = 'layer' + (instant ? '' : ' old'); im.alt = '';
+  im.onload = () => {
+    if (instant) return;
+    void im.offsetWidth;
+    im.classList.remove('old');
+    old.forEach(o => { o.classList.add('old'); setTimeout(() => o.remove(), 800); });
+  };
+  im.onerror = () => { if (!instant) im.remove(); };
+  im.src = src;
+  box.insertBefore(im, box.querySelector('.bar'));
+  if (instant) old.forEach(o => o.remove());
 }
+$('rSwitch').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { roomMode = b.dataset.mode; paintRoom(); } };
+$('rBack').onclick = () => { show(roomFrom === 'wait' ? 'wait' : 'live'); paintScreen(); };
+$('wall').onclick = e => { const t = e.target.closest('.t[data-nim]'); if (t) openOne(t.dataset.nim); };
+$('seats').onclick = e => { const t = e.target.closest('.seat[data-nim]'); if (t && roomFrom !== 'wait') openOne(t.dataset.nim); };
 
-async function grabJpegBase64() {
-  if (!trackLive()) return null;
-  let bmp = null;
-  if (S.ic) { try { bmp = await S.ic.grabFrame(); } catch (e) { bmp = null; } }
-  const v = $('vid');
-  const src = bmp || v;
-  const sw = bmp ? bmp.width : v.videoWidth, sh = bmp ? bmp.height : v.videoHeight;
-  if (!sw || !sh) return null;
-  const w = Math.min(CONFIG.SHOT_WIDTH, sw), h = Math.round(sh * w / sw);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(src, 0, 0, w, h);
-  if (bmp && bmp.close) bmp.close();
-  return c.toDataURL('image/jpeg', CONFIG.SHOT_QUALITY).split(',')[1];
+/* ---------- 4e One student, live ---------- */
+function roomOrder() { return layout(prepare(data)).filter(x => !x.empty).map(x => x.s); }
+function openOne(nim) { oneNim = nim; oneTl = null; oneTlSig = ''; oneTlAsk++; $('oBig').querySelectorAll('img').forEach(i => i.remove()); delete $('oBig').dataset.shot; show('one'); paintOne(); }
+function paintOne() {
+  const order = roomOrder();
+  const i = order.findIndex(s => s.nim === oneNim);
+  if (i < 0) { show('room'); return paintRoom(); }
+  const s = order[i], k = roomState(s);
+  $('s-one').className = 'scr on one-' + (k === 'ready' ? 'ok' : k);
+  $('oSt').textContent = k === 'away' ? 'Away · ' + liveSec(s) + ' s' : { ok: 'Fine', ready: 'Ready', done: 'Done', dark: 'No signal', check: 'Check', serious: 'Serious' }[k];
+  $('oNm').textContent = s.name || s.nim;
+  $('oId').textContent = [pcOf(s), s.nim].filter(Boolean).join(' · ');
+  const prev = order[(i - 1 + order.length) % order.length], next = order[(i + 1) % order.length];
+  $('oPrevPc').textContent = pcOf(prev) || prev.nim; $('oNextPc').textContent = pcOf(next) || next.nim;
+  const id = s.shot ? s.shot.id : '';
+  if (id && $('oBig').dataset.shot !== id) {
+    const first = !$('oBig').dataset.shot;
+    $('oBig').dataset.shot = id;
+    const im = new Image(); im.alt = ''; im.className = first ? '' : 'old';
+    const olds = [...$('oBig').querySelectorAll('img')];
+    im.onload = () => { if (!first) { void im.offsetWidth; im.classList.remove('old'); } olds.forEach(o => { o.classList.add('old'); setTimeout(() => o.remove(), 800); }); };
+    im.src = thumb(id, 1280);
+    $('oBig').insertBefore(im, $('oBig').querySelector('.bar'));
+  }
+  $('oAge').textContent = !s.shot ? 'No screenshot yet' : k === 'done' || k === 'dark' ? 'Last screen ' + hms(s.shot.at)
+    : 'Screen from ' + (shotAge(s) === 'now' ? 'just now' : shotAge(s) + ' ago');
+  // "So far": the timeline up to now, fetched again when something new happened to THIS student (a real event, not a
+  // heartbeat or screenshot), so it costs the same with 40 students as with 4. Only the newest answer is used.
+  const sig = s.nim + '|' + (s.lastEvent ? s.lastEvent.at : '') + '|' + s.status;
+  if (sig !== oneTlSig) {
+    oneTlSig = sig;
+    const asked = ++oneTlAsk;
+    run('getTimeline', s.nim, viewQuiz).then(r => { if (asked === oneTlAsk) { oneTl = J(r); paintSoFar(); } }).catch(() => {});
+  }
+  paintSoFar();
 }
+function evRow(x) {
+  const det = x.detail || '';
+  switch (x.type) {
+    case 'start': return /RESTART after help/.test(det) ? ['Reopened the exam page (after "Questions not showing?")', 'a']
+      : /RESTART/.test(det) ? ['Reopened the exam page', 'r'] : ['Started the quiz', ''];
+    case 'leave': return [({ 'tab-or-minimised': 'Opened another tab or minimised the quiz', 'other-window-or-app': 'Switched to another window' }[det] || 'Left the quiz' + (det ? ': ' + det : '')), 'a'];
+    case 'return': return ['Back' + (/^\d+$/.test(det) ? ' after ' + det + ' s' : ''), ''];
+    case 'fullscreen_exit': return ['Left full screen', 'a'];
+    case 'share_stopped': return ['Stopped sharing the screen', 'r'];
+    case 'share_restored': return ['Shared the screen again', ''];
+    case 'closed': return ['Closed the page', 'r'];
+    case 'gap': return ['No signal', 'r'];
+    case 'finish': return ['Done (pressed "I\'m done")', 'g'];
+    case 'help_opened': return ['Opened "Questions not showing?"', 'a'];
+    case 'form_reloaded': return ['Reloaded the questions', ''];
+    default: return [x.type, ''];
+  }
+}
+function paintSoFar() {
+  const s = data && data.students.find(x => x.nim === oneNim);
+  if (!s) return;
+  let rows = [];
+  if (oneTl) {
+    rows = oneTl.items.filter(x => !x.fileId && x.type !== 'screenshot').map(x => { const e = evRow(x); return [hms(x.t), e[0], e[1]]; });
+    (s.answers || []).forEach(t => rows.push([hms(t), 'Answer received', 'g', t]));
+    rows.sort((a, b) => a[0] < b[0] ? -1 : 1);
+  }
+  const bad = rows.some(r => r[2] === 'a' || r[2] === 'r');
+  if (s.status === 'away') rows.push(['now', 'Away for ' + liveSec(s) + ' s', 'a']);
+  if (s.status === 'dark') rows.push(['now', alertLabel(s), 'r']);
+  if (oneTl && !bad && !LIVE_PROB.includes(s.status)) rows.push(['', 'Nothing unusual so far', 'g']);
+  $('oEv').innerHTML = !oneTl ? '<div class="ev"><b></b>Loading…</div>'
+    : rows.slice(-8).map(r => '<div class="ev ' + r[2] + '"><b>' + esc(r[0]) + '</b>' + esc(r[1]) + '</div>').join('');
+}
+function stepOne(d) { const o = roomOrder(); const i = o.findIndex(s => s.nim === oneNim); if (i < 0) return; openOne(o[(i + d + o.length) % o.length].nim); }
+$('oPrev').onclick = () => stepOne(-1);
+$('oNext').onclick = () => stepOne(1);
+$('oBack').onclick = () => { roomFrom = 'live'; show('room'); paintRoom(); };
+$('oBig').onclick = () => { const s = data.students.find(x => x.nim === oneNim); if (s && s.shot) openLb([{ fileId: s.shot.id, t: s.shot.at, cap: (s.name || s.nim) + ', ' + hms(s.shot.at) }], 0); };
+$('oFull').onclick = () => openTimeline(oneNim);
 
-async function shot(reason) {
-  if (S.shotBusy || !trackLive()) return;
-  if (Date.now() - S.lastShotAt < 1500) return;
-  S.shotBusy = true; S.lastShotAt = Date.now();
-  const at = serverNow();                           // the moment of the screenshot, not of the upload
+/* ---------- Find a student ---------- */
+let findFrom = 'live';
+document.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { findFrom = screen; show('find'); $('fText').value = ''; paintFind(); $('fText').focus(); });
+$('fBack').onclick = () => { show(findFrom); paintScreen(); };
+$('fText').oninput = paintFind;
+function paintFind() {
+  const q = $('fText').value.trim().toLowerCase();
+  const list = prepare(data).filter(s => s.status !== 'outside' && (!q || (s.nim + ' ' + s.name + ' ' + pcOf(s)).toLowerCase().includes(q))).sort(bySeat);
+  const lab = s => { const k = roomState(s); return { ok: 'fine', ready: 'ready', done: 'done', away: 'away', dark: 'no signal', check: 'check', serious: 'serious' }[k]; };
+  $('fList').innerHTML = list.length ? list.slice(0, 40).map(s => '<div class="r" data-go="' + esc(s.nim) + '"><span class="n">' + esc(s.name || s.nim) +
+    '<small class="num">' + esc([pcOf(s), s.nim].filter(Boolean).join(' · ')) + '</small></span><span class="a">' + lab(s) + '</span></div>').join('')
+    : '<div class="empty">Nobody matches.</div>';
+}
+$('fList').onclick = e => { const r = e.target.closest('[data-go]'); if (r) openOne(r.dataset.go); };
+$('fText').onkeydown = e => { if (e.key === 'Enter') { const r = $('fList').querySelector('[data-go]'); if (r) openOne(r.dataset.go); } };
+
+/* ---------- Wrong quiz? ---------- */
+let cancelFrom = 'live';
+document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
+  cancelFrom = screen; $('xTitle').textContent = 'Cancel ' + data.exam + '?'; $('xMsg').classList.add('hidden');
+  $('xGo').disabled = false; show('cancel');
+});
+$('xKeep').onclick = () => { show(cancelFrom); paintScreen(); };
+$('xGo').onclick = async () => {
+  $('xGo').disabled = true;
   try {
-    const img = await grabJpegBase64();
-    if (img) enqueue({ kind: 'shot', reason, img, at });   // uploads one at a time from the queue
-  } finally { S.shotBusy = false; }
+    const r = J(await run('cancelQuiz', data.quizId));
+    if (!r.ok) throw new Error(r.message);
+    toast('Cancelled', r.message, 'ok');
+    cur = null; data = null; quizList = null;
+    goHome();
+  } catch (e) { $('xGo').disabled = false; $('xMsg').textContent = errText(e); $('xMsg').classList.remove('hidden'); }
+};
+document.querySelectorAll('[data-quizname]').forEach(b => { if (b.tagName === 'BUTTON') b.onclick = goHome; });
+
+/* ---------- 5 The form is closed ---------- */
+function paintClosing() {
+  const left = Math.max(0, Math.ceil((data.closedAt + (data.graceSec || 120) * 1000 - serverNow()) / 1000));
+  $('gLead').textContent = 'Ending in ' + Math.floor(left / 60) + ':' + pad2(left % 60) + '. Reopen it if that was a mistake.';
+  if (!left && !viewQuiz) { busy = false; poll(true); }
 }
 
-/* ---------------- leaving / returning ---------------- */
-function checkAway() {
-  if (!S.started || S.finished) return;
-  const hidden = document.visibilityState !== 'visible';
-  const awayNow = hidden || !document.hasFocus();
-  const now = Date.now();
-  if (awayNow) {
-    if (S.away) return;
-    if (!S.pendingAway) S.pendingAway = now;
-    if (hidden || now - S.pendingAway >= CONFIG.LEAVE_GRACE_MS) {
-      S.away = true; S.awaySince = S.pendingAway; S.pendingAway = 0; S.leaves++;
-      S.awayWhy = hidden ? 'tab-or-minimised' : 'other-window-or-app';
-      event('leave', S.awayWhy);
-      heartbeat();
-      shot('leave');
-      setTimeout(() => { if (S.away) { S.lastShotAt = 0; shot('leave+2s'); } }, 2000);
+/* ======================= after the quiz ======================= */
+function quizIdForCalls() { return viewQuiz || (data && data.quizId) || ''; }
+/** The quiz is over: who is left to look at decides the screen (6, or 8 when nothing is left). */
+function enterOver(kind) {
+  closeOverlays();
+  const list = prepare(data);
+  const c = counts(list);
+  if (data.meta && data.meta.finalCleared) return showFinished();
+  st.list = needList(list).map(s => s.key);
+  sendSummary(list);
+  if (kind === 'look' && c.todo) return openStudent(firstTodo(0));
+  if (kind === 'finish' || !c.todo) { show('decided'); return paintDecided(); }
+  show('over'); paintOver();
+}
+function paintOver() {
+  const c = counts(prepare(data));
+  $('vTitle').textContent = plural(c.todo, 'student') + ' to look at';
+  if (!c.todo) { show('decided'); paintDecided(); }
+}
+$('vLook').onclick = () => openStudent(firstTodo(0));
+$('vLater').onclick = goHome;
+function firstTodo(from) {
+  const list = prepare(data), by = {};
+  list.forEach(s => { by[s.key] = s; });
+  for (let k = 0; k < st.list.length; k++) {
+    const i = (from + k) % st.list.length, s = by[st.list[i]];
+    if (s && s.needs && !s.dec) return i;
+  }
+  return -1;
+}
+/** The home list counts come from this (students, still to decide, disqualified). */
+const summarySent = {};
+function sendSummary(list) {
+  const id = data && data.quizId;
+  if (!id || (data.meta && data.meta.finalCleared)) return;
+  const c = counts(list || prepare(data));
+  const s = { students: c.students, toDecide: c.todo, disq: c.disq };
+  const k = JSON.stringify(s);
+  if (summarySent[id] === k) return;
+  summarySent[id] = k;
+  google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => { delete summarySent[id]; }).setQuizSummary(KEY, id, s.students, s.toDecide, s.disq);
+}
+
+/* ---------- 7 One student ---------- */
+function curStudent() { const k = st.list[st.idx]; return prepare(data).find(s => s.key === k) || null; }
+function openStudent(i) {
+  if (i < 0) { show('decided'); return paintDecided(); }
+  st.idx = i; st.sub = 'main'; st.tl = null; st.tlFor = '';
+  st.guard = Date.now() + 800;         // a double click must not decide the next student unseen
+  show('student'); paintStudent();
+  const s = curStudent();
+  if (s && s.status !== 'outside') {
+    const k = s.key, nim = s.nim;
+    run('getTimeline', nim, quizIdForCalls()).then(r => { if (st.list[st.idx] === k) { st.tl = J(r); st.tlFor = k; if (st.sub === 'main') paintStudent(); } })
+      .catch(e => { if (st.list[st.idx] === k) { st.tl = { items: [], error: errText(e) }; st.tlFor = k; paintStudent(); } });
+  }
+}
+/** "Left the quiz once for 63 s, and sent the answer while away." */
+function storyOf(s) {
+  if (s.status === 'outside') return 'Likely a phone, the Classroom tab, the plain form link, or a typo in the NIM.';
+  const p = [];
+  if (s.leaves) p.push('left the quiz ' + times(s.leaves) + ' for ' + s.awayTotalSec + ' s' + (s.leaves > 1 ? ' in all' : ''));
+  if (s.fsExits) p.push('left full screen ' + times(s.fsExits));
+  const reopens = (s.restarts || 0) + (s.helpReopens || 0);
+  if (reopens) p.push('reopened the exam page' + (reopens > 1 ? ' ' + times(reopens) : ''));
+  if (s.shareStops) p.push('stopped sharing the screen ' + times(s.shareStops));
+  (s.answerFlags || []).forEach(f => p.push(/while away/.test(f) ? 'sent the answer while away' : f.replace(/^answer /, 'the answer ')));
+  if (s.joined) p.push('their answer came from outside, from ' + (s.joined.name || 'no email') + ' at ' + hm((s.joined.answers || [0])[0]));
+  if (s.issues.includes('no answer received')) p.push('no answer received');
+  if (!p.length) return sentence(s.issues.join(', ')) + '.';
+  return sentence(p.length > 1 ? p.slice(0, -1).join(', ') + ', and ' + p[p.length - 1] : p[0]) + '.';
+}
+/** The quiet line under OK / Disqualify…: what OK means; with the mouse on Disqualify…, what that means (Jimmy 2026-11-29). */
+const OK_MEANS = { student: 'OK = you looked and it\'s fine (for example, a slip they explained to you).',
+  outside: 'OK = you looked and it\'s fine (for example, they used the Classroom tab).' };
+const DQ_MEANS = { student: 'Disqualify = the report marks them disqualified, with your reason.',
+  outside: 'Disqualify = the report marks this answer disqualified, with your reason.' };
+const YOURS = 'The form and its grades are yours to decide.';
+function okLine(out) { return '<div class="small okline" id="okLine" data-k="' + (out ? 'outside' : 'student') + '">' + esc(OK_MEANS[out ? 'outside' : 'student']) + '</div>'; }
+function showMeaning(dq) {
+  const l = $('okLine');
+  if (!l) return;
+  const k = l.dataset.k;
+  l.innerHTML = dq ? esc(DQ_MEANS[k]) + '<br>' + esc(YOURS) : esc(OK_MEANS[k]);
+}
+/** The small line in brackets under the sentence: why a reopen is only Check. */
+function storyNote(s) {
+  if (!s.helpReopens) return '';
+  return '(' + (s.restarts ? times(s.helpReopens) + ' ' : '') + HELP_REOPEN + ')';
+}
+const VLABEL = { review: ['Serious', 'red'], check: ['Check', 'amber'], outside: ['Answer from outside', 'purple'] };
+function decidedLine(s) {
+  if (!s.dec) return '';
+  const fresh = st.fresh === s.key ? ' fresh' : '';
+  return s.dec.d === 'disq'
+    ? '<div class="decided"><span class="stamp r' + fresh + '">Disqualified</span>' + (s.dec.at ? hm(s.dec.at) + ': ' : '') + '“' + esc(s.dec.reason || '') + '”. You can change this until Finish.</div>'
+    : '<div class="decided"><span class="stamp' + fresh + '">OK</span>' + (s.dec.at ? 'at ' + hm(s.dec.at) + '. ' : '') + 'You can change this until Finish.</div>';
+}
+function paintStudent() {
+  const s = curStudent();
+  if (!s) { show('decided'); return paintDecided(); }
+  const out = s.status === 'outside';
+  $('stPos').textContent = (st.idx + 1) + ' of ' + st.list.length;
+  $('stNav').classList.toggle('hidden', st.sub !== 'main' || st.list.length < 2);
+  $('stPrev').disabled = st.idx <= 0; $('stNext').disabled = st.idx >= st.list.length - 1;
+  $('stFull').classList.toggle('hidden', out || st.sub !== 'main');
+  const note = data.notes && data.notes[s.key];
+  $('stNote').textContent = note ? 'Your note' : 'Add a note';
+  $('stNote').classList.toggle('hidden', st.sub !== 'main');
+  const v = VLABEL[s.verdict] || ['', ''];
+  let h = '';
+  if (st.sub === 'disq') {
+    h = '<div class="title s">Why disqualify ' + esc(out ? 'this answer' : firstName(s)) + '?</div><div class="lead">' + esc(storyOf(s)) + '</div>' +
+      '<input id="dqText" class="field" maxlength="500" placeholder="For example: opened another window during the quiz and sent from there" autocomplete="off" value="' + esc(s.dec && s.dec.d === 'disq' ? s.dec.reason : '') + '">' +
+      '<div class="small" style="margin-top:10px;width:560px;max-width:100%;text-align:left">The reason goes in the report. The form and its grades are yours to decide.</div>' +
+      '<div class="actions"><button class="btn red" id="dqGo">Disqualify</button><button class="quiet" id="dqBack">Back</button></div>';
+  } else if (st.sub === 'join') {
+    const who = prepare(data).filter(x => x.status !== 'outside' && x.issues.includes('no answer received')).sort(bySeat);
+    h = '<div class="title s">Who sent it?</div><div class="lead">Students on the exam page with no answer received. Pick one to match this answer to them: then it is one decision, theirs.</div>' +
+      '<div class="list">' + (who.length ? who.map(x => '<div class="r" data-go="' + esc(x.nim) + '"><span class="n">' + esc(x.name || x.nim) +
+        '<small class="num">' + esc([pcOf(x), x.nim].filter(Boolean).join(' · ')) + '</small></span><span class="a">match →</span></div>').join('')
+        : '<div class="empty">Every student on the exam page has an answer.</div>') + '</div>' +
+      '<div class="actions"><button class="quiet" id="jBack">Back</button></div>';
+  } else if (st.sub === 'note') {
+    h = '<div class="title s">A note on ' + esc(out ? 'this answer' : firstName(s)) + '</div>' +
+      '<textarea id="ntText" class="field" maxlength="2000" placeholder="For example: talked to her after class, she was on her phone.">' + esc(note ? note.text : '') + '</textarea>' +
+      '<div class="small" style="margin-top:10px;width:560px;max-width:100%;text-align:left">Students never see it. It goes in the report.</div>' +
+      '<div class="actions"><button class="btn" id="ntGo">Save note</button><button class="quiet" id="ntBack">Back</button></div>';
+  } else if (out) {
+    const t = (s.answers || [])[0];
+    const can = prepare(data).some(x => x.status !== 'outside' && x.issues.includes('no answer received'));
+    h = '<div class="label purple" style="margin-bottom:12px">Answer from outside</div><div class="title s">An answer nobody on the exam page sent</div>' +
+      '<div class="idline">' + esc([s.name || 'email not collected', s.nim ? 'NIM typed ' + s.nim : 'no NIM typed', t ? hm(t) : ''].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="sentence">' + esc(storyOf(s)) + '</div>' +
+      (can ? '<div class="hint"><button class="lnk" id="jOpen">Match to a student…</button></div>' : '') +
+      '<div class="actions"><button class="btn" id="okGo">OK</button><button class="btn out-red" id="dqOpen">Disqualify…</button></div>' + okLine(true) + decidedLine(s);
+  } else {
+    h = '<div class="label ' + v[1] + '" style="margin-bottom:12px">' + v[0] + '</div><div class="title s">' + esc(s.name || s.nim) + '</div>' +
+      '<div class="idline">' + esc([s.nim, pcOf(s)].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="sentence">' + esc(storyOf(s)) + '</div>' +
+      (storyNote(s) ? '<div class="small" style="margin-top:8px">' + esc(storyNote(s)) + '</div>' : '') +
+      '<div class="shots">' + keyShotsHtml(s) + '</div>' +
+      (s.joined ? '<div class="hint" style="margin-top:14px"><button class="lnk" id="jUndo">Not theirs? Undo the match</button></div>' : '') +
+      '<div class="actions"><button class="btn" id="okGo">OK</button><button class="btn out-red" id="dqOpen">Disqualify…</button></div>' + okLine(false) + decidedLine(s);
+  }
+  $('stBody').innerHTML = h;
+  st.fresh = '';
+  if ($('dqText')) { const f = () => { $('dqGo').disabled = !$('dqText').value.trim(); }; $('dqText').oninput = f; f(); $('dqText').focus();
+    $('dqText').onkeydown = e => { if (e.key === 'Enter' && $('dqText').value.trim()) decide('disq'); }; }
+  if ($('ntText')) { $('ntText').focus(); $('ntText').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) saveNote(); }; }
+}
+function keyShotsHtml(s) {
+  if (!st.tl || st.tlFor !== s.key) return '<div class="shot"><div class="pic wait"></div></div>'.repeat(3);
+  if (st.tl.error) return '<div class="small">Couldn\'t load the screenshots: ' + esc(st.tl.error) + '</div>';
+  const fr = keyFrames(st.tl.items, s);
+  if (!fr.length) return '<div class="small">No screenshots of this.' + (s.issues.includes('no answer received') ? ' Nothing went wrong on the exam page; no answer was received.' : '') + '</div>';
+  st.frames = fr;
+  return fr.map((f, i) => '<div class="shot"><button class="pic" data-i="' + i + '"><img loading="lazy" alt="" src="' + esc(thumb(f.fileId, 500)) + '"></button>' +
+    '<div class="cap num"><b>' + esc(f.cap) + '</b> · ' + hms(f.t) + '</div></div>').join('');
+}
+$('stBody').onclick = e => {
+  const p = e.target.closest('.pic[data-i]');
+  if (p) return openLb(st.frames.map(f => ({ fileId: f.fileId, t: f.t, cap: f.cap + ' · ' + hms(f.t) })), Number(p.dataset.i));
+  const id = e.target.id;
+  if (id === 'okGo') return decide('ok');
+  if (id === 'dqOpen') { if (Date.now() < st.guard) return; st.sub = 'disq'; return paintStudent(); }
+  if (id === 'dqGo') return decide('disq');
+  if (id === 'dqBack' || id === 'jBack' || id === 'ntBack') { st.sub = 'main'; st.guard = 0; return paintStudent(); }
+  if (id === 'jOpen') { st.sub = 'join'; return paintStudent(); }
+  if (id === 'jUndo') return undoJoin();
+  if (id === 'ntGo') return saveNote();
+  const r = e.target.closest('[data-go]');
+  if (r && st.sub === 'join') return join(r.dataset.go);
+};
+async function decide(d) {
+  if (Date.now() < st.guard) return;
+  const s = curStudent();
+  if (!s) return;
+  const reason = d === 'disq' ? ($('dqText') ? $('dqText').value.trim() : '') : '';
+  if (d === 'disq' && !reason) return;
+  st.guard = Date.now() + 100000;
+  $('stBody').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  lastDecAt = Date.now();
+  try {
+    const r = J(await run('setDecision', quizIdForCalls(), s.key, d, reason));
+    data.decisions = r.decisions; if (r.approved) data.approved = r.approved;
+    lastDecAt = Date.now();
+    sendSummary();
+    // the next one still to decide comes in by itself; when none is left: All decided
+    const next = firstTodo(st.idx + 1);
+    if (next < 0) { show('decided'); return paintDecided(true); }
+    openStudent(next);
+  } catch (e) {
+    st.guard = 0; st.sub = 'main'; paintStudent();
+    toast('Not saved', errText(e), 'warn');
+  }
+}
+async function join(nim) {
+  const s = curStudent();
+  if (!s) return;
+  lastDecAt = Date.now();
+  try {
+    const r = J(await run('setDecision', quizIdForCalls(), s.key, 'join', nim));
+    data.decisions = r.decisions; lastDecAt = Date.now();
+    const list = prepare(data);
+    st.list = needList(list).map(x => x.key);
+    sendSummary(list);
+    const target = st.list.indexOf('nim:' + nim);
+    openStudent(target >= 0 ? target : firstTodo(0));
+  } catch (e) { toast('Not matched', errText(e), 'warn'); }
+}
+async function undoJoin() {
+  const s = curStudent();
+  if (!s || !s.joined) return;
+  try {
+    const r = J(await run('setDecision', quizIdForCalls(), s.joined.key, '', ''));
+    data.decisions = r.decisions; lastDecAt = Date.now();
+    st.list = needList(prepare(data)).map(x => x.key);
+    openStudent(Math.max(0, st.list.indexOf(s.key)));
+  } catch (e) { toast('Not undone', errText(e), 'warn'); }
+}
+async function saveNote() {
+  const s = curStudent();
+  if (!s) return;
+  const text = $('ntText').value.trim();
+  $('ntGo').disabled = true;
+  try {
+    const r = J(await run('setNote', quizIdForCalls(), s.key, text));
+    data.notes = r.notes; lastDecAt = Date.now();
+    st.sub = 'main'; paintStudent();
+  } catch (e) { $('ntGo').disabled = false; toast('Note not saved', errText(e), 'warn'); }
+}
+$('stBody').addEventListener('mouseover', e => { if (e.target.closest('#dqOpen')) showMeaning(true); else if (e.target.closest('#okGo')) showMeaning(false); });
+$('stBody').addEventListener('mouseout', e => { if (e.target.closest('#dqOpen') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#dqOpen'))) showMeaning(false); });
+$('stBody').addEventListener('focusin', e => { if (e.target.id === 'dqOpen') showMeaning(true); else if (e.target.id === 'okGo') showMeaning(false); });
+/** ‹ › under the student: previous one, or skip this one for now (it comes back once the rest are decided). */
+function stepStudent(d) {
+  if (screen !== 'student' || st.sub !== 'main') return;
+  const i = st.idx + d;
+  if (i < 0 || i >= st.list.length) return;
+  openStudent(i);
+}
+$('stPrev').onclick = () => stepStudent(-1);
+$('stNext').onclick = () => stepStudent(1);
+$('stX').onclick = goHome;
+$('stNote').onclick = () => { st.sub = 'note'; paintStudent(); };
+$('stFull').onclick = () => { const s = curStudent(); if (s) openTimeline(s.nim); };
+
+/* the frames: the same pick for the screen (2–4) and the report (HANDOFF Redesign step 6) */
+/** Groups of frames that show what happened: each absence (leaving, 2 s later, back) for the 8 longest, one frame for
+ *  the rest; leaving full screen; the moment an answer was sent while away; the last screen before a restart or a stopped share. */
+function frameGroups(items, s) {
+  const shots = items.filter(x => x.fileId).sort((a, b) => a.t - b.t);
+  const evs = items.filter(x => !x.fileId && x.type !== 'screenshot').sort((a, b) => a.t - b.t);
+  const firstShot = (from, to, detail) => shots.find(x => x.t >= from && x.t <= to && (!detail || x.detail === detail));
+  const lastBefore = t => shots.filter(x => x.t < t).pop();
+  const groups = [];
+  const absences = [];
+  evs.forEach((e, i) => {
+    if (e.type !== 'leave') return;
+    const back = evs.slice(i + 1).find(x => /return|start|finish|closed/.test(x.type));
+    const end = back ? back.t : (items.length ? items[items.length - 1].t : e.t);
+    absences.push({ from: e.t, to: end, back: back && back.type === 'return' ? back : null, sec: Math.round((end - e.t) / 1000) });
+  });
+  const long = absences.slice().sort((a, b) => b.sec - a.sec).slice(0, 8);
+  absences.forEach(a => {
+    const f = [];
+    const lv = firstShot(a.from, a.to, 'leave') || firstShot(a.from, a.to);
+    if (lv) f.push(Object.assign({ cap: 'Leaving' }, lv));
+    if (long.includes(a)) {
+      const l2 = firstShot(a.from, a.to + 1000, 'leave+2s') || firstShot(a.from, a.to, 'away');
+      if (l2 && l2 !== lv) f.push(Object.assign({ cap: l2.detail === 'away' ? 'Away' : '2 s later' }, l2));
+      const bk = a.back ? firstShot(a.back.t, a.back.t + 15000, 'return') : null;
+      if (bk) f.push(Object.assign({ cap: 'Back' }, bk));
     }
-  } else {
-    S.pendingAway = 0;
-    if (!S.away) return;
-    const dur = now - S.awaySince;
-    S.away = false; S.awayTotalMs += dur;
-    event('return', String(Math.round(dur / 1000)));
-    heartbeat();
-    S.lastShotAt = 0; shot('return');
-  }
-}
-
-/* ---------------- fullscreen ---------------- */
-async function goFullscreen() {
-  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); return true; }
-  catch (e) { return false; }
-}
-document.addEventListener('fullscreenchange', () => {
-  if (!S.started || S.finished) return;
-  if (!isFs()) { S.fsExits++; event('fullscreen_exit'); heartbeat(); S.lastShotAt = 0; shot('fullscreen_exit'); }
-  updateOverlay();
-});
-
-function updateOverlay() {
-  const ov = $('overlay');
-  if (!S.started || S.finished) { ov.classList.add('hidden'); return; }
-  if (!trackLive()) {
-    $('ovTitle').textContent = 'Berbagi layar berhenti';
-    $('ovText').textContent = 'Ini sudah tercatat. Klik tombol di bawah, pilih "Seluruh layar", lalu Bagikan untuk melanjutkan kuis.';
-    $('ovBtn').textContent = 'Bagikan layar lagi';
-    $('ovBtn').onclick = async () => { if (await shareScreen()) { event('share_restored'); heartbeat(); updateOverlay(); } };
-    ov.classList.remove('hidden');
-  } else if (!isFs() && !S.fsUnavailable) {
-    $('ovTitle').textContent = 'Kembali ke kuis';
-    $('ovText').textContent = 'Kamu keluar dari layar penuh. Ini sudah tercatat. Klik tombol di bawah untuk melanjutkan.';
-    $('ovBtn').textContent = 'Kembali ke layar penuh';
-    $('ovBtn').onclick = async () => { if (!(await goFullscreen())) { S.fsUnavailable = true; event('fullscreen_unavailable'); } updateOverlay(); };
-    ov.classList.remove('hidden');
-  } else {
-    ov.classList.add('hidden');
-  }
-}
-
-/* ---------------- setup flow ---------------- */
-function validNim(v) { return /^[A-Za-z0-9.\-]{4,20}$/.test(v); }
-function validName(v) { return v.trim().length >= 2; }
-function validSeat(v) { return v.trim().length >= 1; }
-function showErr(msg) { $('err').textContent = msg; }
-// Required fields: NIM, name, PC number. Errors show under a field once it has been visited,
-// or all at once when the student clicks a locked button.
-const FIELDS = [
-  ['nim',   v => !v.trim() ? 'NIM wajib diisi.' : validNim(v.trim()) ? '' : 'NIM hanya huruf/angka, 4–20 karakter.'],
-  ['sname', v => validName(v) ? '' : 'Nama lengkap wajib diisi.'],
-  ['seat',  v => validSeat(v) ? '' : 'Nomor PC / kursi wajib diisi.'],
-];
-const touched = {};
-function showFieldErrors(all) {         // returns the id of the first field with a problem, or ''
-  let first = '';
-  FIELDS.forEach(([id, check]) => {
-    const msg = check($(id).value);
-    if (all && msg) touched[id] = true;
-    const show = !!msg && !!touched[id];
-    $(id + 'Err').textContent = show ? msg : '';
-    $(id).classList.toggle('bad', show);
-    const star = document.querySelector('label[for="' + id + '"] .req');   // * disappears once the field is OK
-    if (star) star.classList.toggle('hidden', !msg);
-    if (msg && !first) first = id;
+    if (f.length) groups.push({ t: a.from, sec: a.sec, what: 'Left the quiz at ' + hms(a.from) + ' for ' + a.sec + ' s', frames: f });
   });
-  return first;
-}
-function dataProblem() { return FIELDS.some(([id, check]) => !!check($(id).value)); }
-
-function refreshSetup() {
-  const shared = trackLive();
-  const problem = dataProblem();
-  showFieldErrors(false);
-  if (!problem && $('err').textContent === 'Lengkapi data di langkah 2 dulu.') showErr('');
-  $('shareOk').classList.toggle('hidden', !shared);
-  $('btnShare').disabled = shared;                                   // already shared: nothing to do
-  $('btnShare').classList.toggle('locked', problem && !shared);
-  $('btnStart').classList.toggle('locked', !(shared && S.formUrl && !problem));
-  const st2 = !problem, st3 = shared;
-  $('st2').className = 'step' + (st2 ? ' done' : ' now');
-  $('st3').className = 'step' + (st3 ? ' done' : st2 ? ' now' : '');
-  $('st4').className = 'step' + (st2 && st3 ? ' now' : '');
-}
-
-/** A click on a locked button: show every missing field and jump to the first one. */
-function blockIfIncomplete() {
-  const first = showFieldErrors(true);
-  if (!first) return false;
-  showErr('Lengkapi data di langkah 2 dulu.');
-  $(first).focus();
-  return true;
-}
-
-function formEmbedUrl() {
-  const u = new URL(S.formUrl);
-  u.searchParams.set('embedded', 'true');
-  return u.toString();
-}
-
-async function startQuiz() {
-  const nim = $('nim').value.trim();
-  if (blockIfIncomplete()) return;
-  if (!trackLive()) { showErr('Bagikan layar dulu (langkah 3).'); return; }
-  if (!S.formUrl) { showErr('Kuis belum dimuat — klik "Coba lagi" di atas.'); return; }
-  showErr('');
-  S.nim = nim; S.name = $('sname').value.trim().replace(/\s+/g, ' ').slice(0, 60); S.seat = $('seat').value.trim().slice(0, 20);
-  try { localStorage.setItem('examMonitor', JSON.stringify({ nim: S.nim, name: S.name, seat: S.seat })); } catch (e) {}
-
-  const fsOk = await goFullscreen();          // uses this click as the required user gesture
-  if (!fsOk) S.fsUnavailable = true;
-
-  $('setup').classList.add('hidden');
-  $('quiz').classList.remove('hidden');
-  $('barId').textContent = 'NIM ' + S.nim + '  ·  ' + S.name + (S.seat ? '  ·  PC ' + S.seat : '');
-  $('frame').src = formEmbedUrl();
-  S.started = true;
-
-  event('start', 'screen ' + screen.width + 'x' + screen.height + (fsOk ? '' : ' | fullscreen unavailable'));
-  heartbeat();
-  // the 1 s tick would take a "periodic" one first and block this one, so hold it off until then
-  S.lastShotAt = Date.now(); setTimeout(() => { S.lastShotAt = 0; shot('start'); }, 1500);
-
-  S.timers.push(setInterval(checkAway, 500));
-  S.timers.push(setInterval(heartbeat, CONFIG.HEARTBEAT_SEC * 1000));
-  S.timers.push(setInterval(tick, 1000));
-}
-
-function tick() {
-  if (!S.started || S.finished) return;
-  const now = Date.now();
-  if (S.away) { if (now - S.lastShotAt >= CONFIG.AWAY_SHOT_SEC * 1000) shot('away'); }
-  else if (now - S.lastShotAt >= CONFIG.PERIODIC_SHOT_SEC * 1000) shot('periodic');
-  const connected = now - S.lastOkAt < (CONFIG.HEARTBEAT_SEC * 2 + 10) * 1000;
-  $('barStatus').textContent = !connected ? 'Koneksi ke pemantau terputus'
-    : S.open === false ? 'Dipantau, menunggu kuis dibuka' : 'Dipantau';
-  $('barStatus').classList.toggle('bad', !connected);
-}
-
-function ask(title, body, okLabel) {
-  return new Promise(resolve => {
-    $('dlgT').textContent = title; $('dlgB').textContent = body; $('dlgOk').textContent = okLabel;
-    $('dlg').classList.remove('hidden'); $('dlgOk').focus();
-    const done = v => { $('dlg').classList.add('hidden'); resolve(v); };
-    $('dlgOk').onclick = () => done(true);
-    $('dlgCancel').onclick = () => done(false);
+  evs.filter(e => e.type === 'fullscreen_exit').forEach(e => {
+    const x = firstShot(e.t, e.t + 10000, 'fullscreen_exit');
+    if (x) groups.push({ t: e.t, what: 'Left full screen at ' + hms(e.t), frames: [Object.assign({ cap: 'Left full screen' }, x)] });
   });
+  (s.answers || []).forEach(t => {
+    const a = absences.find(x => t >= x.from && t <= x.to);
+    if (!a) return;
+    const near = shots.slice().sort((x, y) => Math.abs(x.t - t) - Math.abs(y.t - t))[0];
+    if (near) groups.push({ t: t, what: 'Answer sent at ' + hms(t) + ', while away', frames: [Object.assign({ cap: 'Answer sent' }, near)] });
+  });
+  evs.filter(e => e.type === 'closed' || e.type === 'share_stopped' || (e.type === 'start' && /RESTART/.test(e.detail))).forEach(e => {
+    if (e.type === 'start' && evs.some(x => x.type === 'closed' && x.t <= e.t && e.t - x.t < 600000)) return;   // same restart
+    const x = lastBefore(e.t);
+    if (x) groups.push({ t: e.t, what: (e.type === 'share_stopped' ? 'Stopped sharing the screen' : 'Closed the exam page') + ' at ' + hms(e.t),
+      frames: [Object.assign({ cap: e.type === 'share_stopped' ? 'Before sharing stopped' : 'Before closing' }, x)] });
+  });
+  groups.sort((a, b) => a.t - b.t);
+  const seen = {};
+  groups.forEach(g => { g.frames = g.frames.filter(f => !seen[f.fileId] && (seen[f.fileId] = true)); });
+  return groups.filter(g => g.frames.length);
+}
+/** 2–4 key screenshots for screen 7: the longest absence (leaving, 2 s later, back), then the most telling other one. */
+function keyFrames(items, s) {
+  const g = frameGroups(items, s);
+  if (!g.length) return [];
+  const main = g.filter(x => x.sec != null).sort((a, b) => b.sec - a.sec)[0];
+  const out = main ? main.frames.slice(0, 3) : [];
+  g.filter(x => x !== main).forEach(x => x.frames.forEach(f => { if (out.length < 4) out.push(f); }));
+  return out.sort((a, b) => a.t - b.t);
 }
 
+/* ---------- 8 All decided ---------- */
+function paintDecided(justNow) {
+  const list = prepare(data), c = counts(list);
+  if (c.todo) { show('over'); return paintOver(); }
+  const nobody = !c.need;
+  $('dBody').innerHTML = (nobody ? '<div class="over">Quiz is over</div><div class="title">Everyone was fine</div>' +
+      '<div class="tally num">' + plural(c.students, 'student') + ', nothing to look at</div>'
+    : '<div class="title">All decided</div><div class="tally num">' + c.ok + ' OK' + (c.matched ? ' · ' + c.matched + ' matched' : '') +
+      (c.disq ? ' · <span class="r">' + c.disq + ' disqualified</span>' : '') + '</div>') +
+    '<div class="rule"></div><div class="lead">Finishing saves the report to your Drive, then deletes this quiz\'s screenshots and logs.<br>' +
+    'The report lists your decisions; the form and its grades are yours to decide.</div>' +
+    '<div class="actions"><button class="btn" id="dFinish">Finish: save the report and delete the screenshots</button></div>' +
+    '<div id="dList" class="hidden"></div>';
+  $('dChange').classList.toggle('hidden', nobody);
+  $('dFinish').onclick = finish;
+  if (justNow) $('dBody').querySelector('.title').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
+}
+$('dChange').onclick = () => {
+  const list = needList(prepare(data));
+  $('dBody').innerHTML = '<div class="title s">Change a decision</div><div class="list">' + list.map(s => '<div class="r" data-go="' + esc(s.key) + '"><span class="n">' +
+    esc(s.status === 'outside' ? 'Answer from ' + (s.name || 'outside') : s.name || s.nim) + '<small class="num">' + esc([pcOf(s), s.status === 'outside' ? '' : s.nim].filter(Boolean).join(' · ')) +
+    '</small></span><span class="a' + (s.dec && s.dec.d === 'disq' ? ' bad' : '') + '">' + (s.dec ? s.dec.d === 'disq' ? 'disqualified' : 'OK' : 'not decided') + ' →</span></div>').join('') +
+    '</div><div class="actions"><button class="quiet" id="dBack">Back</button></div>';
+  $('dChange').classList.add('hidden');
+  $('dBack').onclick = () => paintDecided();
+  $('dBody').querySelector('.list').onclick = e => { const r = e.target.closest('[data-go]'); if (r) { st.list = list.map(s => s.key); openStudent(st.list.indexOf(r.dataset.go)); } };
+};
+$('dPreview').onclick = openReport;
+
+/* ---------- Finish: save the report, then delete (in parts that resume) ---------- */
 async function finish() {
-  const ok = await ask('Sudah mengirim jawaban?',
-    'Pastikan kamu sudah klik "Kirim" (Submit) di formulir. Setelah ini pemantauan berhenti.', 'Ya, selesai');
-  if (!ok) return;
-  S.finished = true;
-  S.timers.forEach(clearInterval);
-  event('finish', 'away total ' + Math.round((S.awayTotalMs + awayNowMs()) / 1000) + ' s');
-  await drained(8000);                     // give the queue a moment; it keeps sending after this if needed
-  await heartbeat();
-  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
-  if (isFs()) { try { await document.exitFullscreen(); } catch (e) {} }
-  try { localStorage.removeItem('examMonitor'); } catch (e) {}
-  $('overlay').classList.add('hidden');
-  $('quiz').classList.add('hidden');
-  $('frame').src = 'about:blank';
-  $('done').classList.remove('hidden');
-  updateQueueNote();
+  if (finishing) return;
+  finishing = true;
+  const qid = quizIdForCalls();
+  show('saving');
+  $('svLabel').classList.add('hidden'); $('svActs').classList.add('hidden');
+  $('svTitle').textContent = 'Saving the report'; $('svLead').textContent = 'Collecting the screenshots…';
+  $('svBar').classList.remove('hidden'); $('svBar').querySelector('i').style.width = '3%';
+  try {
+    const t = J(await run('getTimelines', qid, true));
+    // the server copies the frames in the order they appear; remember whose each one is, to count students, not frames
+    const order = [], owner = {};
+    const html = reportHtml(data, t.timelines, { title: t.title || data.exam, started: t.started, ended: t.ended, madeAt: Date.now(),
+      version: DASH_VERSION, img: (id, s) => { if (!(id in owner)) { owner[id] = s.nim; order.push(id); } return '{{img:' + id + '}}'; } });
+    const classSize = prepare(data).filter(s => s.status !== 'none' && s.status !== 'outside' && !s.hidden).length;
+    const studentsIn = have => { const left = {}; order.slice(have).forEach(id => { left[owner[id]] = 1; }); return classSize - Object.keys(left).length; };
+    for (;;) {
+      const r = J(await run('finishQuiz', qid, html, PAGE_TOKEN));
+      if (!r.ok) throw new Error(r.message);
+      if (r.done) { finishing = false; finishState = r; return showDone(r); }
+      // the bar follows the same count as the text: students whose screenshots are all in
+      const inNow = Math.max(0, studentsIn(r.have));
+      const p = r.stage === 'frames' ? (classSize ? inNow / classSize : 1) : 1;
+      $('svBar').querySelector('i').style.width = Math.round(5 + 85 * p + (r.stage === 'deleting' ? 8 : 0)) + '%';
+      $('svLead').textContent = r.stage === 'frames' ? inNow + ' of ' + plural(classSize, 'student') : r.stage === 'pdf' ? 'Making the PDF…' : 'Deleting the screenshots…';
+    }
+  } catch (e) {
+    finishing = false;
+    $('svLabel').classList.remove('hidden');
+    $('svTitle').textContent = 'The report isn\'t saved yet';
+    $('svLead').textContent = errText(e) + ' Nothing was deleted.';
+    $('svBar').classList.add('hidden'); $('svActs').classList.remove('hidden');
+  }
+}
+$('svRetry').onclick = finish;
+$('svBack').onclick = () => { show('decided'); paintDecided(); };
+function showDone(r) {
+  const title = (data && data.exam) || '';
+  $('doTitle').textContent = title + ' is finished';
+  const rep = r && r.report;
+  $('doOpen').href = rep && rep.id ? 'https://drive.google.com/file/d/' + encodeURIComponent(rep.id) + '/view' : '#';
+  $('doOpen').classList.toggle('hidden', !(rep && rep.id));
+  summarySent[data && data.quizId] = '';
+  show('done');
+  loadQuizList();
+}
+$('doHome').onclick = () => { cur = null; data = null; goHome(); };
+function showFinished() { showDone({ report: data.meta.report }); }
+
+/* ---------- 10 Earlier quizzes ---------- */
+function renderEarlier() {
+  if (!quizList) { $('eList').innerHTML = '<div class="empty">Loading…</div>'; return; }
+  const rows = quizList.quizzes.filter(q => !q.current || q.cleared || (cur && cur.phase === 'over')).sort((a, b) => b.started - a.started);
+  $('eList').innerHTML = rows.length ? rows.map(q => {
+    const s = rowState(q);
+    const act = s.kind === 'report'
+      ? (q.report ? '<a class="lnk" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + encodeURIComponent(q.report.id) + '/view">Report</a>' : '<span>finished</span>')
+      : '<button class="lnk ink" data-q="' + esc(q.id) + '" data-cur="' + (q.current ? 1 : '') + '" data-kind="' + s.kind + '">' + esc(s.text) + '</button> →';
+    return '<div class="r"><span class="n">' + esc(q.title) + '</span><span class="d">' + esc(fmtShort(q.started)) + '</span><span class="a' + (s.kind === 'report' ? '' : ' ink') + '">' + act + '</span></div>';
+  }).join('') : '<div class="empty">No quizzes yet.</div>';
+}
+$('eList').onclick = e => {
+  const b = e.target.closest('[data-q]');
+  if (b) openQuiz(b.dataset.q, !!b.dataset.cur, b.dataset.kind);
+};
+$('eHome').onclick = goHome;
+/** Open an unfinished quiz: "N to look at" → the first student, "ready to finish" → 8. */
+function openQuiz(id, isCur, kind) {
+  closeOverlays();
+  if (isCur && cur && cur.quizId === id && data && !data.past) { viewQuiz = ''; return enterOver(kind); }
+  viewQuiz = id; show('load');
+  google.script.run.withSuccessHandler(raw => {
+    if (viewQuiz !== id) return;
+    data = J(raw); dataAt = Date.now();
+    enterOver(kind);
+  }).withFailureHandler(e => { toast('Couldn\'t open that quiz', errText(e), 'warn'); goHome(); }).getPastState(KEY, id);
 }
 
-/* ---------------- wiring ---------------- */
-$('cfgRetry').onclick = loadConfig;
-$('btnSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
-$('btnShare').onclick = async () => { if (blockIfIncomplete()) return; showErr(''); await shareScreen(); refreshSetup(); };
-$('btnStart').onclick = startQuiz;
-$('btnFinish').onclick = finish;
-$('ovFinish').onclick = finish;
-// "Soal tidak muncul?": instructions for the cookie / sign-in screen inside the frame, plus a reload.
-$('btnHelp').onclick = () => { $('help').classList.remove('hidden'); event('help_opened'); };
-$('helpClose').onclick = () => $('help').classList.add('hidden');
-$('helpSignin').onclick = () => window.open('https://accounts.google.com/', '_blank');
-$('helpReload').onclick = () => {
-  $('frame').src = formEmbedUrl();      // reload only the quiz frame; monitoring keeps running
-  event('form_reloaded');
-  $('help').classList.add('hidden');
-};   // the overlay covers the top bar, so Selesai must be reachable from here too
-$('btnSignout').onclick = () => { location.href = 'https://accounts.google.com/Logout'; };
-FIELDS.forEach(([id]) => {
-  $(id).addEventListener('input', refreshSetup);
-  $(id).addEventListener('blur', () => { touched[id] = true; refreshSetup(); });   // error appears after leaving the field
-});
-document.addEventListener('visibilitychange', checkAway);
-document.addEventListener('contextmenu', e => { if (S.started) e.preventDefault(); });  // our bar only; the Form is Google's
-window.addEventListener('pagehide', () => {
-  if (!S.started) return;
-  // Last chance for events still waiting (small enough for a beacon; screenshots aren't).
-  Q.items.filter(x => x.kind !== 'shot').forEach(x => { const o = Object.assign({}, x); delete o.done; beacon(o); });
-  if (!S.finished) beacon({ kind: 'event', type: 'closed', detail: '', eid: uid(), at: serverNow() });
+/* ======================= overlays ======================= */
+function closeOverlays() { ['tl', 'lb', 'rep', 'help'].forEach(id => $(id).classList.add('hidden')); }
+/* full timeline: every event and screenshot */
+let tlShots = [];
+function openTimeline(nim) {
+  const s = data.students.find(x => x.nim === nim);
+  $('tlName').textContent = s ? s.name || s.nim : nim;
+  $('tlId').textContent = s ? [s.nim, pcOf(s)].filter(Boolean).join(' · ') : '';
+  $('tlBody').innerHTML = '<div class="ev"><b></b>Loading…</div>';
+  $('tl').classList.remove('hidden');
+  run('getTimeline', nim, quizIdForCalls()).then(r => {
+    const d = J(r);
+    tlShots = d.items.filter(x => x.fileId);
+    let h = '', grp = [];
+    const flush = () => { if (grp.length) { h += '<div class="grp">' + grp.join('') + '</div>'; grp = []; } };
+    d.items.forEach(x => {
+      if (x.fileId) {
+        const i = tlShots.indexOf(x);
+        grp.push('<div class="shot"><button class="pic" data-i="' + i + '"><img loading="lazy" alt="" src="' + esc(thumb(x.fileId, 400)) + '"></button><div class="cap num">' + hms(x.t) + ' · ' + esc(SHOT_REASON[x.detail] || x.detail) + '</div></div>');
+        return;
+      }
+      if (x.type === 'screenshot') return;
+      flush();
+      const e = evRow(x);
+      h += '<div class="ev ' + e[1] + '"><b>' + hms(x.t) + '</b>' + esc(e[0]) + '</div>';
+    });
+    flush();
+    if (s) (s.answers || []).forEach(t => { h += '<div class="ev g"><b>' + hms(t) + '</b>Answer received</div>'; });
+    $('tlBody').innerHTML = h || '<div class="ev"><b></b>Nothing recorded for this student.</div>';
+  }).catch(e => { $('tlBody').innerHTML = '<div class="ev r"><b></b>' + esc(errText(e)) + '</div>'; });
+}
+const SHOT_REASON = { start: 'at the start', leave: 'just left', 'leave+2s': 'left, 2 s later', away: 'while away', 'return': 'came back',
+  fullscreen_exit: 'left full screen', periodic: 'routine', shot: 'screenshot' };
+$('tlBody').onclick = e => { const p = e.target.closest('.pic[data-i]'); if (p) openLb(tlShots.map(x => ({ fileId: x.fileId, t: x.t, cap: hms(x.t) + ', ' + (SHOT_REASON[x.detail] || x.detail) })), Number(p.dataset.i)); };
+$('tlClose').onclick = () => $('tl').classList.add('hidden');
+/* one screenshot, big */
+let lbList = [], lbIdx = 0;
+function openLb(list, i) { lbList = list; showLb(i); $('lb').classList.remove('hidden'); }
+function showLb(i) {
+  if (!lbList.length) return;
+  lbIdx = (i + lbList.length) % lbList.length;
+  const x = lbList[lbIdx];
+  $('lbImg').src = thumb(x.fileId, 1600);
+  $('lbCap').textContent = x.cap + (lbList.length > 1 ? '  (' + (lbIdx + 1) + ' of ' + lbList.length + ')' : '');
+  const link = driveLink(x.fileId);
+  $('lbOpen').classList.toggle('hidden', !link); if (link) $('lbOpen').href = link;
+  $('lbPrev').classList.toggle('hidden', lbList.length < 2); $('lbNext').classList.toggle('hidden', lbList.length < 2);
+}
+$('lbPrev').onclick = () => showLb(lbIdx - 1);
+$('lbNext').onclick = () => showLb(lbIdx + 1);
+$('lbClose').onclick = () => $('lb').classList.add('hidden');
+/* look at the report first */
+async function openReport() {
+  $('rep').classList.remove('hidden');
+  $('repState').textContent = 'Loading…';
+  $('repFrame').srcdoc = '<p style="font:15px Arial;color:#555;padding:24px">Loading the report…</p>';
+  try {
+    const t = J(await run('getTimelines', quizIdForCalls(), true));
+    $('repFrame').srcdoc = reportHtml(data, t.timelines, { title: t.title || data.exam, started: t.started, ended: t.ended, madeAt: Date.now(),
+      version: DASH_VERSION, img: id => thumb(id, 900) }).replace('</style>', 'body { padding: 14mm 15mm; background:#fff; max-width: 210mm; margin: 0 auto; }</style>');
+    $('repState').textContent = 'A preview. Finish saves it as a PDF in your Drive.';
+  } catch (e) { $('repState').textContent = 'Couldn\'t load: ' + errText(e); }
+}
+$('repClose').onclick = () => { $('rep').classList.add('hidden'); $('repFrame').srcdoc = ''; };
+/* help */
+function openHelp() {
+  $('helpVer').textContent = 'Version ' + DASH_VERSION;
+  const u = examUrl();
+  $('hUrl').innerHTML = u ? ' (<b>' + esc(shortUrl(u)) + '</b>)' : '';
+  $('annText').textContent = (u ? 'The exam page: ' + shortUrl(u) + '\n\n' : '') + ANN_TEXT;
+  $('help').classList.remove('hidden'); $('help').querySelector('.ovbody').scrollTop = 0;
+}
+document.querySelectorAll('[data-help]').forEach(b => b.onclick = openHelp);
+$('helpX').onclick = () => $('help').classList.add('hidden');
+const ANN_TEXT = $('annText').textContent;
+$('annCopy').onclick = async () => {
+  const ok = await copyText($('annText').textContent, $('annText'));
+  toast(ok ? 'Copied' : 'Selected', ok ? 'Paste it into Classroom or WhatsApp.' : 'Press Ctrl+C to copy it.', 'ok', 4000);
+};
+
+document.addEventListener('keydown', e => {
+  if (!$('lb').classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft') showLb(lbIdx - 1); else if (e.key === 'ArrowRight') showLb(lbIdx + 1); else if (e.key === 'Escape') $('lb').classList.add('hidden');
+    return;
+  }
+  if (e.key === 'Escape') {
+    for (const id of ['rep', 'tl', 'help']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return; }
+  }
+  if (e.target.matches('input, textarea')) return;
+  if (screen === 'one') {
+    if (e.key === 'ArrowRight') stepOne(1); else if (e.key === 'ArrowLeft') stepOne(-1); else if (e.key === 'Escape') $('oBack').click();
+  } else if (screen === 'student') {
+    if (e.key === 'ArrowRight') stepStudent(1); else if (e.key === 'ArrowLeft') stepStudent(-1);
+  } else if (screen === 'room' && e.key === 'Escape') $('rBack').click();
+  else if (screen === 'live' && e.key === 'ArrowRight') stepDeck(1);
+  else if (screen === 'live' && e.key === 'ArrowLeft') stepDeck(-1);
 });
 
-// If the page was closed by accident mid-quiz, pre-fill so the student can restart with the mouse only.
-try {
-  const saved = JSON.parse(localStorage.getItem('examMonitor') || 'null');
-  if (saved) { $('nim').value = saved.nim || ''; $('sname').value = saved.name || ''; $('seat').value = saved.seat || ''; }
-} catch (e) {}
+/* ======================= sound: only for a new alert; unlocked by a click ======================= */
+function unlockSound() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) {}
+  showSoundLine();
+}
+document.addEventListener('click', () => { if (!audio) unlockSound(); }, true);
+function beep() {
+  if (!audio) return;
+  try {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + 0.18);
+  } catch (e) {}
+}
 
-refreshSetup();
-loadConfig();
-})();
+/* ======================= offline, version ======================= */
+function showOffline() {
+  const stale = !viewQuiz && lastOk && Date.now() - lastOk > 15000 && LIVE_SCREENS.includes(screen);
+  $('s-offline').classList.toggle('on', !!stale);
+  if (stale) $('offTitle').textContent = 'Can\'t reach the server since ' + hm(lastOk);
+}
+function checkVersion() {
+  const off = serverVersion !== null && serverVersion !== DASH_VERSION && !versionOk;
+  $('s-version').classList.toggle('on', off);
+  if (off) $('verLead').textContent = 'Page ' + DASH_VERSION + ', server ' + (serverVersion || 'older (no version)') + '. Reload the page. If it stays, the deployment needs a new version.';
+}
+$('verReload').onclick = () => location.reload();
+$('verAnyway').onclick = () => { versionOk = true; checkVersion(); };
+
+/* ======================= the report page (HTML that becomes the PDF) =======================
+   reportHtml(st, timelines, opt): st = the quiz as the dashboard has it, timelines = nim → { items } with every
+   screenshot (getTimelines all), opt = { title, started, ended, madeAt, version, img: fileId → src }.
+   img gives a Drive thumbnail for the preview and "{{img:<id>}}" for Finish (the server swaps in the JPEGs). */
+function reportHtml(stt, timelines, opt) {
+  const e = esc;
+  const day = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const C = { clean: ['FINE', '#2f7d57'], check: ['CHECK', '#b7860b'], review: ['SERIOUS', '#c2410c'], outside: ['FROM OUTSIDE', '#6d5a9c'],
+    ok: ['OK', '#2f7d57'], disq: ['DISQUALIFIED', '#b42318'], open: ['NOT DECIDED', '#555'] };
+  const pill = k => '<span class="pill" style="background:' + C[k][1] + '">' + C[k][0] + '</span>';
+  const list = prepare(stt).filter(s => s.status !== 'none' && !s.hidden)
+    .sort((a, b) => (a.status === 'outside') - (b.status === 'outside') || bySeat(a, b));
+  const rows = list.map(s => {
+    const outside = s.status === 'outside';
+    const note = stt.notes && stt.notes[s.key];
+    const tl = (timelines[s.nim] || { items: [] }).items;
+    const final = s.verdict === 'clean' ? 'clean' : s.dec ? s.dec.d : 'open';
+    return { s, outside, note: note ? note.text : '', tl, final, groups: outside || final === 'clean' ? [] : frameGroups(tl, s) };
+  });
+  const n = k => rows.filter(r => r.final === k).length;
+  const students = rows.filter(r => !r.outside).length, outsideN = rows.length - students;
+  const a = stt.answers || {};
+  const verdictCell = r => r.final === 'clean' ? pill('clean')
+    : pill(r.final) + '<div class="sub">' + (r.final === 'open' ? 'flagged ' + C[r.s.verdict][0].toLowerCase() : 'flagged ' + C[r.s.verdict][0].toLowerCase() + (r.s.dec.at ? ', ' + hm(r.s.dec.at) : '')) + '</div>';
+  const short = (t, max) => t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, '') + ' …' : t;
+  const what = r => r.outside ? 'answer from outside' : r.s.issues.join('; ');
+
+  let h = '<div class="band"></div><h1>' + e(opt.title) + '</h1>' +
+    '<div class="meta">' + e(day(opt.started)) + ' · ' + hm(opt.started) + '–' + hm(opt.ended) + '</div>' +
+    '<table class="sum"><tr>' +
+    '<td><b>' + students + '</b> students on the exam page' + (outsideN ? '<br><b>' + outsideN + '</b> answer' + (outsideN > 1 ? 's' : '') + ' from outside it' : '') + '</td>' +
+    '<td>' + pill('clean') + ' <b>' + n('clean') + '</b></td><td>' + pill('ok') + ' <b>' + n('ok') + '</b></td>' +
+    '<td>' + pill('disq') + ' <b>' + n('disq') + '</b></td>' + (n('open') ? '<td>' + pill('open') + ' <b>' + n('open') + '</b></td>' : '') +
+    '</tr></table>' +
+    '<div class="meta">Answers matched to students by ' + e(a.how || 'nothing (no NIM question, no emails)') + ': ' + (a.matched || 0) + ' of ' + (a.total || 0) + '.' +
+    (n('open') ? ' <b class="warnTxt">' + n('open') + ' card' + (n('open') > 1 ? 's were' : ' was') + ' not decided when this report was made.</b>' : '') + '</div>';
+  h += '<h2>Class</h2><table class="cls"><thead><tr><th>PC</th><th>NIM</th><th>Name</th><th>Decision</th><th>What happened</th><th>Answer</th><th>Note</th></tr></thead><tbody>' +
+    rows.map(r => '<tr><td>' + e(r.outside ? '–' : r.s.seat) + '</td><td>' + e(r.s.nim || '?') + '</td><td>' + e(r.s.name) + '</td><td>' + verdictCell(r) +
+      '</td><td>' + e(what(r)) + '</td><td>' + (r.s.answers || []).concat(r.s.joined ? r.s.joined.answers || [] : []).map(hm).join(', ') + '</td><td>' + e(short(r.note, 90)) + '</td></tr>').join('') + '</tbody></table>';
+  const details = rows.filter(r => r.final !== 'clean' || r.note);
+  if (details.length) h += '<h2 class="newpage">Details</h2><div class="meta">Every student with something to look at, or a note, by PC. ' +
+    'The screenshots are picked automatically: leaving, 2 seconds later and coming back (for each student\'s 8 longest times away; one frame for the others), ' +
+    'leaving full screen, the moment an answer was sent while away, and the last screen before the exam page was closed or sharing stopped.</div>';
+  details.forEach(r => {
+    const s = r.s, col = C[s.verdict] || C.clean;
+    const events = r.outside ? [] : r.tl.filter(x => !x.fileId && x.type !== 'screenshot').map(x => ({ t: x.t, what: evRow(x)[0], bad: /a|r/.test(evRow(x)[1]) }));
+    (s.answers || []).forEach(t => events.push({ t, what: 'Answer sent' + (r.outside ? ' (from outside)' : ''), bad: s.issues.some(x => /answer sent while away/.test(x)) }));
+    if (s.joined) (s.joined.answers || []).forEach(t => events.push({ t, what: 'Answer from outside (' + (s.joined.name || 'no email') + ')', bad: true }));
+    events.sort((x, y) => x.t - y.t);
+    const stamp = r.final === 'ok' ? '<div class="stamp">OK<br><small>' + e(fmtDate(s.dec.at)) + '</small></div>'
+      : r.final === 'disq' ? '<div class="stamp red">DISQUALIFIED<br><small>' + e(fmtDate(s.dec.at)) + '</small></div>'
+      : r.final === 'open' ? '<div class="stamp grey">NOT DECIDED</div>' : '';
+    h += '<div class="card" style="border-left-color:' + col[1] + '">' + stamp +
+      '<div class="who">' + (r.outside ? '' : 'PC ' + e(s.seat) + ' · ') + e(s.nim || '?') + ' · ' + e(s.name) + '</div>' +
+      '<div>' + (s.verdict !== 'clean' ? pill(s.verdict) : pill('clean')) + '</div>' +
+      (r.outside ? '<p>An answer reached the form without this NIM on the exam page: from a phone, the Classroom tab, or a typo in the NIM. ' +
+        'Email: <b>' + e(s.name) + '</b>, NIM typed in the form: <b>' + e(s.nim || '(none)') + '</b>.</p>'
+        : '<p>' + e(storyOf(s)) + (storyNote(s) ? ' <span class="sub">' + e(storyNote(s)) + '</span>' : '') + '</p>') +
+      (r.final === 'disq' ? '<div class="reason"><b>Reason for disqualifying</b><br>' + e(s.dec.reason || '').replace(/\n/g, '<br>') + '</div>' : '') +
+      (events.length ? '<table class="ev">' + events.map(x => '<tr' + (x.bad ? ' class="bad"' : '') + '><td>' + hms(x.t) + '</td><td>' + e(x.what) + '</td></tr>').join('') + '</table>' : '') +
+      (r.note ? '<div class="note"><b>Lecturer\'s note</b><br>' + e(r.note).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
+    r.groups.forEach(g => {
+      h += '<div class="frames"><div class="fcap">' + e(s.nim) + ' · ' + e(g.what) + '</div><div class="row">' +
+        g.frames.map(f => '<div class="f"><img src="' + e(opt.img(f.fileId, s)) + '"><div class="cap">' + e(f.cap) + ' · ' + hms(f.t) + '</div></div>').join('') + '</div></div>';
+    });
+  });
+  h += '<p class="end">Made by Exam monitor ' + e(opt.version) + ' on ' + e(day(opt.madeAt)) + ', ' + hm(opt.madeAt) + '. ' +
+    'This report is the record of this quiz: the screenshots and logs in the system were deleted after it was saved.</p>';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(opt.title) + ' report</title><style>' +
+    '@page { size: A4; margin: 15mm; @bottom-left { content: "' + e(opt.title).replace(/["\\]/g, '') + ' · report"; font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #666; } ' +
+    '@bottom-right { content: "page " counter(page); font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #666; } }' +
+    '* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }' +
+    'body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }' +
+    '.band { height: 5px; background: #1c1d1a; margin: 0 0 10px; }' +
+    'h1 { font-size: 18pt; margin: 0 0 2px; } h2 { font-size: 12pt; margin: 16px 0 6px; padding-bottom: 2px; border-bottom: 2px solid #1c1d1a; }' +
+    '.meta { color: #444; margin: 4px 0; } .warnTxt { color: #b42318; }' +
+    '.pill { display: inline-block; padding: 1px 6px; border-radius: 3px; font-weight: bold; font-size: 7.5pt; color: #fff; white-space: nowrap; }' +
+    '.sub { font-size: 8pt; color: #444; margin-top: 2px; }' +
+    'table.sum { width: 100%; border-collapse: collapse; margin: 10px 0 6px; } table.sum td { border: 1px solid #bbb; padding: 7px 9px; vertical-align: top; }' +
+    'table.cls { width: 100%; border-collapse: collapse; } table.cls th, table.cls td { border: 1px solid #999; padding: 3px 5px; vertical-align: top; text-align: left; }' +
+    'table.cls td:nth-child(1), table.cls td:nth-child(2), table.cls td:nth-child(6) { white-space: nowrap; }' +
+    'table.cls thead { display: table-header-group; } table.cls th { background: #1c1d1a; color: #fff; }' +
+    'table.cls tr:nth-child(even) td { background: #f3f2ee; } table.cls tr { page-break-inside: avoid; }' +
+    '.newpage { page-break-before: always; break-before: page; }' +
+    '.card { position: relative; border: 1px solid #ccc; border-left: 6px solid; padding: 8px 12px; margin: 14px 0 8px; page-break-inside: avoid; }' +
+    '.who { font-size: 12pt; font-weight: bold; margin-bottom: 4px; padding-right: 150px; }' +
+    '.stamp { position: absolute; top: 8px; right: 10px; border: 2px solid #2f7d57; color: #2f7d57; font-weight: bold; font-size: 10pt; padding: 2px 10px; text-align: center; letter-spacing: .05em; }' +
+    '.stamp small { font-size: 8pt; font-weight: normal; letter-spacing: 0; } .stamp.red { border-color: #b42318; color: #b42318; } .stamp.grey { border: 2px dashed #555; color: #555; font-size: 9pt; }' +
+    '.reason { border-left: 3px solid #b42318; padding: 4px 8px; margin: 6px 0; }' +
+    'table.ev { border-collapse: collapse; margin: 6px 0; } table.ev td { padding: 1px 10px 1px 0; vertical-align: top; } table.ev td:first-child { font-family: Consolas, monospace; color: #444; }' +
+    'table.ev tr.bad td:last-child { color: #b42318; font-weight: bold; }' +
+    '.note { border-top: 1px solid #ccc; margin-top: 6px; padding-top: 6px; }' +
+    '.frames { page-break-inside: avoid; margin: 0 0 12px; } .fcap { font-size: 8.5pt; color: #444; margin-bottom: 3px; }' +
+    '.frames .row { display: flex; gap: 6px; } .frames .f { width: 32.5%; } .frames img { width: 100%; border: 1px solid #999; display: block; }' +
+    '.cap { font-size: 8pt; color: #444; margin-top: 2px; }' +
+    '.end { margin-top: 18px; padding-top: 6px; border-top: 1px solid #999; font-size: 8pt; color: #555; }' +
+    '</style></head><body>' + h + '</body></html>';
+}
+
+/* ======================= every second: running clocks (away time, screen ages, grace), offline ======================= */
+setInterval(() => {
+  if (!data) return;
+  if (screen === 'live') { const f = $('deck').querySelector('.alert'); if (f && !$('alerts').classList.contains('hidden')) {
+    const s = data.students.find(x => x.nim === f.dataset.nim); if (s) { f.querySelector('[data-lab]').textContent = alertLabel(s); } } }
+  else if (screen === 'room') paintRoom();
+  else if (screen === 'one') { const s = data.students.find(x => x.nim === oneNim); if (s && s.status === 'away') $('oSt').textContent = 'Away · ' + liveSec(s) + ' s'; }
+  else if (screen === 'closing') paintClosing();
+  showOffline();
+}, 1000);
+
+
+/* ======================= start ======================= */
+loadQuizList();
+setInterval(() => { if (!finishing) poll(); }, 3000);
+poll(true);
 </script>
 </body>
 </html>
